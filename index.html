@@ -86,6 +86,7 @@ input[type=range]{accent-color:var(--text-primary)}
 .err{font-size:13px;color:var(--text-danger);margin:6px 2px 0;min-height:0}
 .hint{font-size:12px;color:var(--text-success);margin:6px 2px 0;min-height:0}
 .ck{display:flex;align-items:center;gap:10px;font-size:14px;margin-top:12px;color:var(--text-secondary)}.ck input{width:20px;height:20px;margin:0;flex:none;accent-color:var(--text-primary)}
+.rng{display:block;width:100%;margin:16px 0 4px;accent-color:var(--good)}
 .cats{display:flex;flex-wrap:nowrap;gap:6px;overflow-x:auto;margin:12px -18px 0;padding:2px 18px;scrollbar-width:none;-webkit-overflow-scrolling:touch}.cats::-webkit-scrollbar{display:none}
 .cats button{flex:none;display:flex;align-items:center;gap:6px;height:auto;padding:8px 13px;border-radius:99px;border:0.5px solid var(--border-strong);background:transparent;font-size:14px;white-space:nowrap;transition:transform .15s,background .2s}.cats button i{font-size:16px}.cats button.on{background:var(--fill-primary);color:var(--on-primary);border-color:transparent}
 .dts{display:grid;grid-template-columns:1fr 1fr 1.25fr;gap:6px;margin-top:12px}
@@ -326,12 +327,13 @@ function sample(){
   save();view='day';sel=TODAY;render(0);toast('Sample data loaded. Swipe sideways to change days.');
 }
 function stats(ym){
-  const y=+ym.slice(0,4),m=+ym.slice(5,7),D=dim(y,m),Bf=getB(ym),T=Math.min(tgt(ym),Bf),B=Bf-T,base=B/D,d=Array(D).fill(0),r=Array(D).fill(0),k=Array(D).fill(0);
+  const y=+ym.slice(0,4),m=+ym.slice(5,7),D=dim(y,m),Bf=getB(ym),T=Math.min(tgt(ym),Bf),Bs=Bf-T,base=Bs/D,d=Array(D).fill(0),r=Array(D).fill(0),k=Array(D).fill(0);
+  let k0=0;
   S.tx.forEach(t=>{if(t.on&&t.date.slice(0,7)===ym){const i=+t.date.slice(8)-1;if(t.k==='in')r[i]+=t.amt;else d[i]+=t.amt}});
-  S.locks.forEach(l=>{if(l.ym===ym&&l.d>=1&&l.d<=D)k[l.d-1]+=l.amt});
-  const cs=[],cum=[],cr=[];let s=0,u=0,q=0;d.forEach((v,i)=>{s+=v;u+=v+k[i];q+=r[i];cs[i]=s;cum[i]=u;cr[i]=q});
-  const asOf=ym===TYM?+TODAY.slice(8):ym<TYM?D:0,spent=asOf?cs[asOf-1]:0,rec=asOf?cr[asOf-1]:0,lockN=asOf?cum[asOf-1]-cs[asOf-1]:0,lockT=cum[D-1]-cs[D-1],total=cs[D-1],recT=cr[D-1];
-  const left=B+rec-spent-lockN,daysLeft=D-asOf;
+  S.locks.forEach(l=>{if(l.ym===ym){if(l.d>=1&&l.d<=D)k[l.d-1]+=l.amt;else if(l.d<1)k0+=l.amt}});
+  const B=Bs-k0,cs=[],cum=[],cr=[];let s=0,u=0,q=0;d.forEach((v,i)=>{s+=v;u+=v+k[i];q+=r[i];cs[i]=s;cum[i]=u;cr[i]=q});
+  const asOf=ym===TYM?+TODAY.slice(8):ym<TYM?D:0,spent=asOf?cs[asOf-1]:0,rec=asOf?cr[asOf-1]:0,lockN=k0+(asOf?cum[asOf-1]-cs[asOf-1]:0),lockT=k0+cum[D-1]-cs[D-1],total=cs[D-1],recT=cr[D-1];
+  const left=Bs+rec-spent-lockN,daysLeft=D-asOf;
   const allow=i=>(B+cr[i-1]-(i>1?cum[i-2]:0))/(D-i+1),ahead=daysLeft>0?left/daysLeft:0,pace=asOf?spent/asOf:0;
   let ranOut=0,runOut=0;const hit=cum.findIndex((v,i)=>v>B+cr[i]+0.5);
   if(hit>=0&&hit<asOf)ranOut=hit+1;else if(pace>0&&daysLeft>0){const k2=asOf+Math.ceil(left/pace);if(k2<=D)runOut=k2}
@@ -339,13 +341,14 @@ function stats(ym){
   let streak=0;for(let i=asOf;i>=1;i--){if(d[i-1]>base+0.5)streak++;else if(i===asOf&&ym===TYM)continue;else break}
   const proj=ym===TYM?spent+pace*daysLeft:total;
   return{y,m,D,Bf,T,B,base,d,r,k,cs,cum,cr,asOf,spent,rec,recT,lockN,lockT,total,left,daysLeft,allow,ahead,pace,ranOut,runOut,over,streak,proj,
-    avail:B+(ym<TYM?recT:rec)-(ym<TYM?lockT:lockN),saveProj:Bf+(ym<TYM?recT:rec)-proj};
+    avail:Bs+(ym<TYM?recT:rec)-(ym<TYM?lockT:lockN),saveProj:Bf+(ym<TYM?recT:rec)-proj};
 }
 const planOn=ym=>S.plan&&S.plan.ym===ym?S.plan:null;
 const planRaw=(st,i,p)=>(st.B+st.cr[i-1]-(i>1?st.cum[i-2]:0)-(st.D-p.e)*st.base)/(p.e-i+1);
 function lim(st,i){const p=planOn(st.y+'-'+pad(st.m));if(p&&i>=p.a&&i<=p.e){const v=planRaw(st,i,p);if(v>0.5)return v}return st.allow(i)}
 function expirePlan(){const p=S.plan;if(p&&(p.ym<TYM||(p.ym===TYM&&+TODAY.slice(8)>p.e))){S.plan=null;save()}}
 function surplus(st,i){if(i<2||i>st.D)return 0;const Rs=st.B+st.cr[i-1]-st.cum[i-2],L=st.D-i+1;return Math.floor((Rs-L*st.base)/10)*10}
+function lockInfo(){const st=stats(TYM),i=+TODAY.slice(8),Rs=st.B+st.cr[i-1]-(i>1?st.cum[i-2]:0),L=st.D-i+1;return{st,i,Rs,L,max:Math.max(0,Math.floor((Rs-L*10)/10)*10),sur:Math.max(0,surplus(st,i))}}
 function savedIn(ym){const st=stats(ym);return Math.max(0,st.Bf+st.recT-st.total)}
 function closedSaves(){const out=[];if(!S.sv)return out;let ym=S.sv.from;while(ym<TYM){out.push(savedIn(ym));ym=nextYm(ym)}return out}
 function jarTotal(){const st=stats(TYM);return closedSaves().reduce((a,b)=>a+b,0)+(S.sv&&TYM>=S.sv.from?st.lockN:0)}
@@ -361,6 +364,7 @@ function outlook(st){
   if(st.ranOut)return{t:`${nm} ran out on ${st.ranOut} ${mo}`+(st.asOf===st.D&&st.total>av?`. Finished ${R(st.total-av)} over${st.T?', which came out of your savings':''}.`:st.T?'. Anything more comes out of your savings.':'.'),b:1,i:'alert-triangle'};
   if(!st.asOf)return{t:`Plan: ${R(st.base)} a day for ${st.D} days.`,i:'calendar-event'};
   if(st.asOf===st.D)return{t:`Finished ${R(av-st.total)} under your spending limit.`,i:'circle-check'};
+  if(st.spent<0.5)return{t:`No spends recorded yet this month. Add them with + or upload a statement to see your forecast.`,i:'info-circle'};
   if(st.runOut){const e=st.D-st.runOut;return{t:`At this pace, ${nm.toLowerCase()} runs out on ${st.runOut} ${mo}${e>0?`, ${e} day${e>1?'s':''} early`:''}${st.T?'. After that you would be using your savings':''}.`,b:1,i:'trending-down'}}
   return{t:`At this pace, you'll finish with about ${R(av-st.proj)} to spare.`,i:'trending-up'};
 }
@@ -398,11 +402,12 @@ function savingsCard(st,ym){
   const T=st.T;
   if(ym<TYM){const s=Math.max(0,st.Bf+st.recT-st.total);return `<div class="card"><div class="svh"><i class="ti ti-pig-money" aria-hidden="true"></i><span>Saved in ${ML[st.m-1]}</span></div><div class="big" data-n="${s}" style="margin-top:6px">₹0</div><div class="mu">${s<=0.5?`No savings. You spent ${R(st.total-st.Bf-st.recT)} more than your budget.`:T?(s>=T?`You hit your ${R(T)} target.`:`${R(T-s)} short of your ${R(T)} target.`):'Money you did not spend this month.'}</div></div>`}
   if(ym>TYM)return T?`<div class="card"><div class="svh"><i class="ti ti-pig-money" aria-hidden="true"></i><span>Savings</span></div><div class="mu" style="margin-top:6px">${R(T)} will be set aside this month.</div></div>`:'';
-  const sp=surplus(st,st.asOf),proj=Math.max(st.saveProj,0),J=jarTotal(),g=S.sv.g;
+  const I=lockInfo(),sp=I.sur,proj=Math.max(st.saveProj,0),J=jarTotal(),g=S.sv.g;
   let h=`<div class="card"><div class="svh"><i class="ti ti-pig-money" aria-hidden="true"></i><span>Savings</span><button class="lnk" data-act="sv-open">Edit</button></div><div class="mu" style="margin-top:8px">On track to save this month</div><div class="big" data-n="${proj}">₹0</div>`;
   if(T)h+=`<div class="trk"><div class="f" style="background:var(--good)" data-w="${Math.min(proj/T,1)*100}"></div></div><div class="mu">${proj>=T?`On track for your ${R(T)} target.`:`${R(T-proj)} short of your ${R(T)} target at this pace.`}</div>`;
-  if(st.lockN>0.5)h+=`<div class="mu">Includes ${R(st.lockN)} locked from good days.</div>`;
-  if(sp>=50)h+=`<button class="btn gr" data-act="lock" data-v="${sp}"><i class="ti ti-lock" aria-hidden="true"></i>Lock ${R(sp)} into savings</button><p class="mu" style="font-size:12px;margin:6px 2px 0">You're ${R(sp)} ahead of plan. Locking it stops it from raising your next days' limits and getting spent.</p>`;
+  if(st.lockN>0.5)h+=`<div class="mu">Includes ${R(st.lockN)} you locked.</div>`;
+  if(sp>=50)h+=`<button class="btn gr" data-act="lock" data-v="${sp}"><i class="ti ti-lock" aria-hidden="true"></i>Lock money into savings</button><p class="mu" style="font-size:12px;margin:6px 2px 0">You're ${R(sp)} ahead of plan. Choose how much of it to lock so it doesn't get spent.</p>`;
+  else if(I.max>=10)h+=`<button class="btn" data-act="lock" data-v="0"><i class="ti ti-lock" aria-hidden="true"></i>Lock some money</button>`;
   h+=`<div class="sv2"><span>Saved since ${ymL(S.sv.from)}</span><b>${R(J)}</b></div>`;
   if(g>0)h+=`<div class="mu" style="margin-top:12px">${esc(S.sv.gn||'Your goal')}: ${R(J)} of ${R(g)}</div><div class="trk"><div class="f" style="background:var(--good)" data-w="${Math.min(J/g,1)*100}"></div></div><div class="mu">${goalEta(J,g,T,proj)}</div>`;
   return h+'</div>';
@@ -431,7 +436,7 @@ function dayV(){
   const rest=st.D-i,rv=isT&&ym===TYM?recovery(st,i):'';
   h+=rv;
   const sp2=isT&&ym===TYM&&!rv?surplus(st,i):0;
-  if(sp2>=50)h+=`<div class="note ok"><i class="ti ti-pig-money" aria-hidden="true"></i><span>You're ${R(sp2)} ahead of plan. Lock it into savings so it doesn't slowly get spent.<button class="btn gr" data-act="lock" data-v="${sp2}" style="height:42px;margin-top:10px;font-size:15px"><i class="ti ti-lock" aria-hidden="true"></i>Lock ${R(sp2)}</button></span></div>`;
+  if(sp2>=50)h+=`<div class="note ok"><i class="ti ti-pig-money" aria-hidden="true"></i><span>You're ${R(sp2)} ahead of plan. Lock some of it into savings so it doesn't slowly get spent.<button class="btn gr" data-act="lock" data-v="${sp2}" style="height:42px;margin-top:10px;font-size:15px"><i class="ti ti-lock" aria-hidden="true"></i>Choose how much to lock</button></span></div>`;
   else if(!rv&&!fut&&!gone&&rest>0&&sp>0.5){const nx=(st.B+st.cr[i-1]-st.cum[i-1])/rest;
     h+=nx<=0?note('bad','alert-triangle',`This used up the rest of the month's spending money.`):over?note('bad','trending-down',`You went ${R(sp-al)} over. Spread evenly, that's ${R(nx)} a day for the remaining ${rest} days.`):note('','trending-up',isT?`Spend nothing more today and your limit from tomorrow is ${R(nx)} a day.`:`You stayed ${R(al-sp)} under, so the next day's limit rose to ${R(nx)}.`)}
   if(ym===TYM){const o=outlook(st);h+=note(o.b?'bad':'',o.i,o.t)}
@@ -606,6 +611,21 @@ function openEdit(t){
   edId=t.id;const inn=t.k==='in';pick=inn?null:t.cat;pickManual=true;addDate=t.date;
   openSheet(`<div class="sht">${inn?'Edit money received':'Edit spend'}</div><input class="inp amt" id="ea" inputmode="decimal" value="${t.amt}" aria-label="Amount"><p class="err" id="eae"></p><input class="inp" id="en" value="${esc(t.name)}" aria-label="Name" autocomplete="off">${inn?'':catRow(t.cat)+`<label class="ck"><input type="checkbox" id="eall"> Use this category for every ${esc(t.name)} spend</label>`}${dateRow()}<label class="ck"><input type="checkbox" id="eon"${t.on?' checked':''}> Count in my budget</label><label class="ck"><input type="checkbox" id="ein"${inn?' checked':''}> This is money I received</label><button class="btn pri" data-act="save-edit">Save changes</button><button class="btn dg" data-act="del-edit">Delete</button>`);
 }
+function openLock(def){
+  const I=lockInfo();if(I.max<10){toast(`There isn't enough left this month to lock any money.`);return}
+  const v=Math.min(Math.max(Math.round((def||I.sur||I.max/4)/10)*10,10),I.max);
+  const quick=[100,200,500,1000].filter(x=>x<I.max&&x!==I.sur);
+  openSheet(`<div class="sht">Lock into savings</div><p class="mu" style="margin:0">Choose how much to set aside today. Locked money is taken out of this month's spending, so it can't creep back into your daily limits.</p><input class="inp amt" id="lka" inputmode="numeric" value="${v}" aria-label="Amount to lock"><p class="err" id="lke"></p><input class="rng" type="range" id="lkr" min="10" max="${I.max}" step="10" value="${v}" aria-label="Amount to lock"><div class="chips" id="lkc" style="margin-top:8px">${quick.map(x=>`<button data-act="lkset" data-v="${x}">${R(x)}</button>`).join('')}${I.sur>=10?`<button data-act="lkset" data-v="${I.sur}">All extra, ${R(I.sur)}</button>`:''}</div><div class="note" id="lkp" style="margin-top:14px"></div><button class="btn gr" data-act="lock-go" id="lkb">Lock</button>`);
+  lkUpd(v);
+}
+function lkUpd(v){
+  const I=lockInfo(),el=$('lkp');if(!el)return;v=Math.max(0,Math.min(v||0,I.max));
+  const nd=(I.Rs-v)/I.L,b=I.st.base,ok=nd>=b-0.5;
+  $('lkb').innerHTML=`<i class="ti ti-lock" aria-hidden="true"></i>Lock ${R(v)}`;$('lkb').disabled=v<10;
+  sh.querySelectorAll('#lkc button').forEach(x=>x.classList.toggle('on',+x.dataset.v===v));
+  el.className='note '+(ok?'ok':'bad');
+  el.innerHTML=`<i class="ti ti-${ok?'circle-check':'alert-triangle'}" aria-hidden="true"></i><span>${ok?`Your daily limit stays at about ${R(nd)} for the ${I.L} day${I.L>1?'s':''} left, at or above your usual ${R(b)}.`:`Your daily limit drops to about ${R(nd)} for the ${I.L} day${I.L>1?'s':''} left, which is ${R(b-nd)} below your usual ${R(b)}.`}</span>`;
+}
 function svExample(t){const Bf=getB(TYM),D=dim(+TYM.slice(0,4),+TYM.slice(5));if(!Bf)return '';if(!(t>0))return `Your daily limit now is about ${R(Bf/D)}.`;if(t>=Bf)return `Keep it below your ${R(Bf)} budget.`;return `With your ${R(Bf)} budget, saving ${R(t)} leaves about ${R((Bf-t)/D)} a day to spend.`}
 function openSv(){
   const s=S.sv||{t:0,g:0,gn:''},lk=S.locks.filter(l=>l.ym===TYM);
@@ -646,7 +666,10 @@ sh.addEventListener('pointerup',sEnd);sh.addEventListener('pointercancel',sEnd);
 ov.addEventListener('click',e=>{if(e.target===ov)closeSheet()});
 fi.addEventListener('change',()=>{const f=fi.files[0];fi.value='';if(f)importFile(f);else upFrom=null});
 app.addEventListener('pointerdown',e=>{lastY=e.clientY-app.getBoundingClientRect().top},true);
-app.addEventListener('input',e=>{const id=e.target.id;if(id==='aa')aaTouched=true;if(id==='an')smart();if(id==='svt'){const x=$('svx');if(x)x.textContent=svExample(num(e.target.value))}const n=e.target.nextElementSibling;if(n&&n.classList.contains('err'))n.textContent=''});
+app.addEventListener('input',e=>{const id=e.target.id;if(id==='aa')aaTouched=true;if(id==='an')smart();if(id==='svt'){const x=$('svx');if(x)x.textContent=svExample(num(e.target.value))}
+  if(id==='lka'){const v=Math.round(num(e.target.value)||0);const r=$('lkr');if(r)r.value=v;lkUpd(v)}
+  if(id==='lkr'){const v=+e.target.value;$('lka').value=v;lkUpd(v)}
+  const n=e.target.nextElementSibling;if(n&&n.classList.contains('err'))n.textContent=''});
 app.addEventListener('change',e=>{if(e.target.id==='ad'&&e.target.value){addDate=e.target.value>TODAY?TODAY:e.target.value;syncDate()}});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&tick())render(0,true)});
 if(SA){let ly=0;addEventListener('scroll',()=>{const y=scrollY;if(Math.abs(y-ly)<8)return;fab.classList.toggle('hide',y>ly&&y>120);ly=y},{passive:true})}
@@ -669,7 +692,10 @@ app.addEventListener('click',e=>{
   else if(a==='clear-in'){S.inbox.forEach(x=>S.seen.push(x.key));S.inbox=[];selIn=new Set();save();openAdd('in',true);toast('List cleared. Uploading the same statement won\u2019t bring these back.')}
   else if(a==='plan'){const st=stats(TYM),e2=+b.dataset.e;if(e2>=st.D){S.plan=null;toast(`Spreading it evenly over the rest of the month`)}else{S.plan={ym:TYM,a:+b.dataset.a,e:e2};toast(`Plan on: ${R(+b.dataset.y)} a day until ${e2} ${MS[st.m-1]}, then back to ${R(st.base)}`)}save();render(0,true)}
   else if(a==='plan-stop'){S.plan=null;save();render(0,true);toast('Recovery plan stopped')}
-  else if(a==='lock'){const v=+b.dataset.v,d=+TODAY.slice(8)-1;if(!(v>0)||d<1)return;const l={id:uid(),ym:TYM,d,amt:v,on:TODAY};S.locks.push(l);if(!S.sv)S.sv={t:0,g:0,gn:'',from:TYM};save();coin(b,'+'+R(v));setTimeout(()=>render(0,true),350);toast(`${R(v)} locked into savings`,{l:'Undo',f:()=>{S.locks=S.locks.filter(x=>x.id!==l.id);save();render(0,true)}})}
+  else if(a==='lock')openLock(+b.dataset.v);
+  else if(a==='lkset'){const v=+b.dataset.v;$('lka').value=v;$('lkr').value=v;lkUpd(v)}
+  else if(a==='lock-go'){const I=lockInfo(),v=Math.round(num($('lka').value)||0);if(v<10){$('lke').textContent='Lock at least ₹10';return}if(v>I.max){$('lke').textContent=`You can lock up to ${R(I.max)} today`;return}
+    const l={id:uid(),ym:TYM,d:I.i-1,amt:v,on:TODAY};S.locks.push(l);if(!S.sv)S.sv={t:0,g:0,gn:'',from:TYM};save();coin(b,'+'+R(v));setTimeout(()=>{closeSheet();render(0,true)},450);toast(`${R(v)} locked into savings`,{l:'Undo',f:()=>{S.locks=S.locks.filter(x=>x.id!==l.id);save();render(0,true)}})}
   else if(a==='unlock'){S.locks=S.locks.filter(x=>x.id!==b.dataset.id);save();closeSheet();render(0,true);toast('Unlocked. That money is back in your daily limits.')}
   else if(a==='sv-open')openSv();
   else if(a==='sv-save'){const t=Math.round(num($('svt').value)||0),g=Math.round(num($('svg').value)||0),gn=$('svn').value.trim().slice(0,30),Bf=getB(TYM);
