@@ -30,7 +30,8 @@
    - Native date inputs are hidden inside `.dc` labels, because the iOS date input overflows its box.
    - Swipe areas use `touch-action: pan-y`.
 5. Follow the product rules below. They are the owner's decisions.
-6. Add an entry to the Changelog at the bottom of this file.
+6. Add an entry to the Changelog at the bottom of this file, and bump `APP_VER` in `index.html` to match.
+   The owner checks the version at the bottom of Settings to see whether an update has arrived.
 7. Run the test checklist before handing over.
 
 ## Product rules (owner's decisions)
@@ -230,6 +231,8 @@ Formulas:
   request for the page when Pace comes back on screen and every 2 minutes (at most every 10 seconds); when
   the ETag changes, `applyUpdate()` saves view, day and scroll in `sessionStorage['pace.resume']` and reloads.
   It waits while a sheet is open or an input has focus, and runs when the sheet closes.
+  Settings shows `Pace <APP_VER>, published <date>` (from the Last-Modified header) and "Check for updates".
+  Every launch also calls `registration.update()` so a new `sw.js` is picked up.
 - **Offline:** `sw.js` loads the latest page from the internet when online (waiting at most 3 seconds) and
   falls back to the saved copy offline, so a push shows up on the next open. It saves the icon font on first
   visit, and the PDF and Excel readers the first time they're used. The built-in browsers of some tools block service workers, so test it in Chrome.
@@ -326,3 +329,5 @@ Formulas:
   - New versions load on the next open when online; the saved copy is only used offline.
 - **v4.4:** Instant updates: Pace checks for a new version whenever it comes back on screen and every 2 minutes,
   and reloads in place (same view and scroll), waiting while a sheet is open.
+- **v4.5:** Version and publish date at the bottom of Settings, with "Check for updates". The offline helper is
+  re-checked on every launch.

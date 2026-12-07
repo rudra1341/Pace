@@ -134,6 +134,7 @@ input[type=range]{accent-color:var(--text-primary)}
 (()=>{
 const $=id=>document.getElementById(id);
 const app=$('pc'),V=$('view'),ov=$('ov'),sh=$('sh'),fi=$('fi'),fr=$('fr'),fab=$('fab'),SA=document.documentElement.classList.contains('sa');
+const APP_VER='4.5'; // bump on every change (shown at the bottom of Settings)
 const KEY='pace.v1',CDN='https://cdnjs.cloudflare.com/ajax/libs/';
 const BLANK=()=>({v:4,bud:{},tx:[],imp:[],rules:{},plan:null,seen:[],sv:null,locks:[],bal:null,lb:null});
 let S=BLANK();
@@ -853,7 +854,7 @@ function openSet(){
   sheetName='set';const ym=sel.slice(0,7),leg=S.tx.filter(t=>!t.b&&!t.m).length;
   const row=(id,t,s)=>`<div class="ir"><i class="ti ti-file-text" aria-hidden="true"></i><span class="it"><span>${esc(t)}</span><span class="mu">${s}</span></span><button class="chip" data-act="rm-imp" data-id="${id}">Remove</button></div>`;
   const imps=S.imp.slice().reverse().map(x=>row(x.id,x.f,`${dS(x.a)} to ${dS(x.b)}, ${x.n} spends`)).join('')+(leg?row('legacy','Earlier upload',`${leg} entries`):'');
-  openSheet(`<div class="sht">Settings</div><label class="mu" for="sb">Budget for ${ML[+ym.slice(5)-1]} onwards</label><input class="inp" id="sb" inputmode="numeric" value="${getB(ym)||''}" placeholder="₹30,000"><p class="err" id="se"></p><label class="ck"><input type="checkbox" id="sall"> Also change past months</label><button class="btn pri" data-act="save-set">Save budget</button><div class="sec" style="margin-top:18px"><span>Savings</span></div><button class="btn" data-act="sv-open"><i class="ti ti-pig-money" aria-hidden="true"></i>${S.sv&&S.sv.t?`Saving ${R(S.sv.t)} a month`:'Set a savings target'}</button><div class="sec" style="margin-top:18px"><span>Bank and people</span></div><button class="btn" data-act="bal-set"><i class="ti ti-building-bank" aria-hidden="true"></i>${S.bal?'Update my bank balance':'Enter my bank balance'}</button><button class="btn" data-act="people"><i class="ti ti-users" aria-hidden="true"></i>People</button><div class="sec" style="margin-top:18px"><span>Bank statements</span></div>${imps}<button class="btn" data-act="up"><i class="ti ti-file-upload" aria-hidden="true"></i>Upload statement</button><button class="btn" data-act="paste"><i class="ti ti-clipboard" aria-hidden="true"></i>Paste statement text</button><p class="mu" style="margin:8px 2px 0;font-size:12px">CSV, Excel or PDF from your net banking. Locked PDFs work too. Spends and money in are added automatically, and matched to entries you already added. Money in never changes your daily limit unless you mark it as paid back. Your data stays on this device.</p><div class="sec" style="margin-top:18px"><span>Backup</span><span>${S.lb?'Last: '+dS(S.lb):'None yet'}</span></div><button class="btn" data-act="bk"><i class="ti ti-download" aria-hidden="true"></i>Back up now</button><button class="btn" data-act="rs"><i class="ti ti-upload" aria-hidden="true"></i>Restore from a backup</button><button class="btn" data-act="sample">${S.tx.length?'Replace with sample data':'Load sample data'}</button><button class="btn dg" data-act="clear">Delete all data</button>`);
+  openSheet(`<div class="sht">Settings</div><label class="mu" for="sb">Budget for ${ML[+ym.slice(5)-1]} onwards</label><input class="inp" id="sb" inputmode="numeric" value="${getB(ym)||''}" placeholder="₹30,000"><p class="err" id="se"></p><label class="ck"><input type="checkbox" id="sall"> Also change past months</label><button class="btn pri" data-act="save-set">Save budget</button><div class="sec" style="margin-top:18px"><span>Savings</span></div><button class="btn" data-act="sv-open"><i class="ti ti-pig-money" aria-hidden="true"></i>${S.sv&&S.sv.t?`Saving ${R(S.sv.t)} a month`:'Set a savings target'}</button><div class="sec" style="margin-top:18px"><span>Bank and people</span></div><button class="btn" data-act="bal-set"><i class="ti ti-building-bank" aria-hidden="true"></i>${S.bal?'Update my bank balance':'Enter my bank balance'}</button><button class="btn" data-act="people"><i class="ti ti-users" aria-hidden="true"></i>People</button><div class="sec" style="margin-top:18px"><span>Bank statements</span></div>${imps}<button class="btn" data-act="up"><i class="ti ti-file-upload" aria-hidden="true"></i>Upload statement</button><button class="btn" data-act="paste"><i class="ti ti-clipboard" aria-hidden="true"></i>Paste statement text</button><p class="mu" style="margin:8px 2px 0;font-size:12px">CSV, Excel or PDF from your net banking. Locked PDFs work too. Spends and money in are added automatically, and matched to entries you already added. Money in never changes your daily limit unless you mark it as paid back. Your data stays on this device.</p><div class="sec" style="margin-top:18px"><span>Backup</span><span>${S.lb?'Last: '+dS(S.lb):'None yet'}</span></div><button class="btn" data-act="bk"><i class="ti ti-download" aria-hidden="true"></i>Back up now</button><button class="btn" data-act="rs"><i class="ti ti-upload" aria-hidden="true"></i>Restore from a backup</button><button class="btn" data-act="sample">${S.tx.length?'Replace with sample data':'Load sample data'}</button><button class="btn dg" data-act="clear">Delete all data</button><div style="text-align:center;margin-top:18px"><div class="mu" style="font-size:12px" id="verl">${verLine()}</div><button class="lnk" data-act="upd-check">Check for updates</button></div>`);
 }
 function askPw(wrong){openSheet(`<div class="sht">This PDF is locked</div><p class="mu" style="margin:4px 0 0">Enter the statement password. Banks often use part of your name with your date of birth or customer ID.</p><input class="inp" id="pw" type="password" autocomplete="off" aria-label="PDF password"><p class="err" id="pwe">${wrong?"That password didn't work. Try again.":''}</p><button class="btn pri" data-act="pw-go">Unlock</button>`)}
 function toast(m,act){const T=$('tst');T.innerHTML=`<span>${m}</span>`+(act?`<button>${act.l}</button>`:'');if(act)T.querySelector('button').onclick=()=>{T.classList.remove('on');act.f()};if(!SA)T.style.top=Math.max(8,Math.min(lastY-64,app.offsetHeight-70))+'px';T.classList.remove('on');void T.offsetWidth;T.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>T.classList.remove('on'),act?6000:3400)}
@@ -938,6 +939,7 @@ app.addEventListener('click',e=>{
   else if(a==='up'){closeSheet();fi.click()}
   else if(a==='paste')openPaste();
   else if(a==='paste-go')pasteRead();
+  else if(a==='upd-check'){lastChk=0;b.textContent='Checking…';checkUpdate().then(()=>{if(updReady){toast('Updating Pace…');closeSheet()}else{b.textContent='Check for updates';const l=$('verl');if(l)l.textContent=verLine();toast(navigator.onLine===false?`You're offline. Connect to the internet to check.`:'You have the latest version')}})}
   else if(a==='bk')backup();
   else if(a==='rs'){closeSheet();fr.click()}
   else if(a==='rs-go'){if(!pendR)return;const prev=JSON.stringify(S);S=migrate(pendR);pendR=null;save();closeSheet();view='day';sel=TODAY;render(0);toast('Backup restored',{l:'Undo',f:()=>{S=migrate(JSON.parse(prev));save();render(0)}})}
@@ -970,14 +972,15 @@ app.addEventListener('click',e=>{
 // Instant updates. iPhone resumes a Home Screen app without reloading it, so when Pace comes back on screen
 // (and every 2 minutes while open) it asks the server whether index.html changed. If it did, Pace reloads
 // right away, back on the same view, day and scroll position; if a sheet is open or you're typing, it waits.
-let ver=null,updReady=false,lastChk=0;
+let ver=null,updReady=false,lastChk=0,pubAt=null;
 const verOf=r=>r.headers.get('etag')||r.headers.get('last-modified')||r.headers.get('content-length');
 async function checkUpdate(){
   if(updReady||navigator.onLine===false||Date.now()-lastChk<10000)return;lastChk=Date.now();
-  try{const r=await fetch(location.pathname,{method:'HEAD',cache:'no-store'});if(!r.ok)return;const v=verOf(r);if(!v)return;
+  try{const r=await fetch(location.pathname,{method:'HEAD',cache:'no-store'});if(!r.ok)return;const v=verOf(r);const lm=r.headers.get('last-modified');if(lm&&!pubAt)pubAt=lm;if(!v)return;
     if(ver===null){ver=v;return}
     if(v!==ver){updReady=true;if(navigator.serviceWorker)navigator.serviceWorker.getRegistration().then(g=>g&&g.update()).catch(()=>{});applyUpdate()}}catch(e){}
 }
+function verLine(){let t='';if(pubAt){const d=new Date(pubAt);if(!isNaN(d))t=`, published ${d.getDate()} ${MS[d.getMonth()]} ${d.getFullYear()} at ${pad(d.getHours())}:${pad(d.getMinutes())}`}return `Pace ${APP_VER}${t}`}
 function applyUpdate(){
   if(!updReady||ov.classList.contains('on')||/INPUT|TEXTAREA/.test((document.activeElement||{}).tagName||''))return;
   try{sessionStorage.setItem('pace.resume',JSON.stringify({view,sel,y:scrollY,t:Date.now()}))}catch(e){}
@@ -991,7 +994,7 @@ checkUpdate();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
 addEventListener('pageshow',()=>checkUpdate());addEventListener('focus',()=>checkUpdate());
 setInterval(()=>{if(!document.hidden)checkUpdate()},120000);
-if('serviceWorker' in navigator&&isSecureContext){navigator.serviceWorker.register('sw.js').catch(()=>{});navigator.serviceWorker.addEventListener('message',e=>{if(e.data==='updated')toast('Pace was updated.',{l:'Reload',f:()=>location.reload()})})}
+if('serviceWorker' in navigator&&isSecureContext){navigator.serviceWorker.register('sw.js').then(g=>g.update()).catch(()=>{});navigator.serviceWorker.addEventListener('message',e=>{if(e.data==='updated')toast('Pace was updated.',{l:'Reload',f:()=>location.reload()})})}
 })();
 </script>
 </body>
