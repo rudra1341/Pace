@@ -92,7 +92,7 @@ input[type=range]{accent-color:var(--text-primary)}
 .dts{display:grid;grid-template-columns:1fr 1fr 1.25fr;gap:6px;margin-top:12px}
 .dc{position:relative;display:flex;align-items:center;justify-content:center;gap:6px;height:42px;min-width:0;padding:0 8px;border-radius:12px;border:0.5px solid var(--border-strong);background:transparent;font-size:14px;overflow:hidden;cursor:pointer;white-space:nowrap;transition:transform .15s,background .2s}.dc i{font-size:16px}.dc.on{background:var(--fill-primary);color:var(--on-primary);border-color:transparent}
 .dc input{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;border:0;opacity:0;-webkit-appearance:none;appearance:none;font-size:16px;cursor:pointer}
-.inb{display:grid;gap:6px;max-height:36vh;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.inb{display:grid;gap:6px}
 .pk{display:flex;align-items:center;gap:12px;width:100%;height:auto;text-align:left;padding:10px 12px;border-radius:12px;border:0.5px solid var(--border);background:var(--surface-1);transition:transform .15s,border-color .2s}.pk b{font-weight:500;color:var(--text-success);white-space:nowrap}
 .pk .ckb{width:22px;height:22px;flex:none;border-radius:50%;border:1.5px solid var(--border-strong);display:grid;place-items:center;font-size:13px;color:transparent;transition:background .15s,color .15s}.pk.on{border-color:var(--text-primary)}.pk.on .ckb{background:var(--fill-primary);border-color:transparent;color:var(--on-primary)}
 .lnk{border:0;background:none;height:auto;padding:8px 4px;font-size:13px;color:var(--text-secondary);text-decoration:underline}
@@ -112,7 +112,7 @@ input[type=range]{accent-color:var(--text-primary)}
 .lab{display:block;font-size:12px;color:var(--text-secondary);margin:14px 2px -4px}
 .fab{display:none}.nob .seg,.nob .nv{display:none}
 .sa .hadd{display:none}.sa .top{position:sticky;top:0;z-index:6;padding-top:env(safe-area-inset-top);background:var(--surface-1)}
-.sa .ov{position:fixed}.sa .sh{left:0;right:0;bottom:0;top:auto!important;max-height:90vh;overflow-y:auto;overflow-x:hidden;border-radius:24px 24px 0 0;padding-bottom:calc(22px + env(safe-area-inset-bottom));transform:translateY(100%)}.sa .ov.on .sh{transform:none}
+.sa .ov{position:fixed}.sa .sh{left:0;right:0;bottom:0;top:auto!important;max-height:90vh;max-height:90dvh;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;border-radius:24px 24px 0 0;padding-bottom:calc(22px + env(safe-area-inset-bottom));transform:translateY(100%)}.sa .ov.on .sh{transform:none}
 .sa .tst{position:fixed;top:auto!important;bottom:calc(96px + env(safe-area-inset-bottom))}
 .sa .fab{display:grid;place-items:center;position:fixed;right:20px;bottom:calc(22px + env(safe-area-inset-bottom));z-index:10;width:58px;height:58px;border:0;border-radius:50%;background:var(--fill-primary);color:var(--on-primary);font-size:28px;transition:transform .3s cubic-bezier(.2,.9,.3,1.2)}.sa .fab:active{transform:scale(.9)}.sa .fab.hide{transform:translateY(160%)}
 @media (prefers-reduced-motion:reduce){.pc *{animation:none!important;transition:none!important}}
@@ -710,9 +710,13 @@ function openSheet(html){
   const name=sheetName;sheetName='';const keep=ov.classList.contains('on')&&name&&name===curSheet?sh.scrollTop:0;curSheet=name;
   sh.innerHTML='<div class="shd"><div class="grab"></div></div>'+(back.length?`<button class="lnk shb" data-act="back"><i class="ti ti-chevron-left" aria-hidden="true"></i>${back[back.length-1].l}</button>`:'')+html;
   if(!SA){sh.style.top='0px';const hh=sh.offsetHeight,H=app.offsetHeight;sh.style.top=Math.max(8,Math.min(lastY-30,H-hh-8))+'px'}
-  sh.style.transform='';ov.classList.add('on');if(keep)sh.scrollTop=keep;
+  sh.style.transform='';lockPage();ov.classList.add('on');if(keep)sh.scrollTop=keep;
 }
-function closeSheet(){ov.classList.remove('on');back=[];curSheet=''}
+function closeSheet(){ov.classList.remove('on');back=[];curSheet='';unlockPage()}
+// While a sheet is open the page behind is frozen in place, so scrolling a sheet on iPhone never scrolls the app behind it.
+let lockY=null;
+function lockPage(){if(lockY!==null)return;lockY=scrollY;const b=document.body.style;b.position='fixed';b.top=-lockY+'px';b.left='0';b.right='0'}
+function unlockPage(){if(lockY===null)return;const b=document.body.style,y=lockY;lockY=null;b.position='';b.top='';b.left='';b.right='';scrollTo(0,y)}
 function done(){if(back.length){const b=back.pop();b.f();if(b.y)sh.scrollTop=b.y}else closeSheet()}
 // After a change (or its undo): redraw the view, and the open list sheet if there is one.
 function refresh(){render(0,true);if(!ov.classList.contains('on'))return;if(curSheet==='set')openSet();else if(curSheet==='people')openPeople();else if(curSheet==='sv')openSv()}
@@ -762,7 +766,7 @@ function drawEntry(){
   else h+=`<input class="inp" id="an" placeholder="${ph}" value="${esc(E.name)}" aria-label="Name" autocomplete="off"><p class="hint" id="hint"></p>`;
   if(E.k==='spend')h+=catRow(pick);
   if(E.k==='pb'){const all=pbCands(),sel=all.filter(x=>x.t.id===E.pf),rest=all.filter(x=>x.t.id!==E.pf),list=E.more?all:sel.concat(rest).slice(0,3);
-    h+=`<div class="sec" style="margin:16px 0 8px"><span>Which spend was it for?</span>${all.length>list.length?`<button class="lnk" data-act="emore" style="padding:0">Show ${all.length-list.length} more</button>`:''}</div><div class="inb" style="max-height:none">${list.map(x=>`<button class="pk sm${E.pf===x.t.id?' on':''}" data-act="epf" data-id="${x.t.id}"><span class="ckb"><i class="ti ti-check" aria-hidden="true"></i></span><span class="it"><span>${esc(x.t.name)}${x.ow?', split with '+esc(E.p):''}</span><span class="mu">${dS(x.t.date)}, ${x.t.cat}</span></span><b class="amt">${R(x.t.amt)}</b></button>`).join('')}<button class="pk sm${E.pf?'':' on'}" data-act="epf" data-id=""><span class="ckb"><i class="ti ti-check" aria-hidden="true"></i></span><span class="it"><span>Not for one spend</span><span class="mu">Adds to your spending money from that day</span></span></button></div>`}
+    h+=`<div class="sec" style="margin:16px 0 8px"><span>Which spend was it for?</span>${all.length>list.length?`<button class="lnk" data-act="emore" style="padding:0">Show ${all.length-list.length} more</button>`:''}</div><div class="inb">${list.map(x=>`<button class="pk sm${E.pf===x.t.id?' on':''}" data-act="epf" data-id="${x.t.id}"><span class="ckb"><i class="ti ti-check" aria-hidden="true"></i></span><span class="it"><span>${esc(x.t.name)}${x.ow?', split with '+esc(E.p):''}</span><span class="mu">${dS(x.t.date)}, ${x.t.cat}</span></span><b class="amt">${R(x.t.amt)}</b></button>`).join('')}<button class="pk sm${E.pf?'':' on'}" data-act="epf" data-id=""><span class="ckb"><i class="ti ti-check" aria-hidden="true"></i></span><span class="it"><span>Not for one spend</span><span class="mu">Adds to your spending money from that day</span></span></button></div>`}
   if(E.k==='spend'&&!E.ow.length&&!E.split)h+=`<button class="lnk" data-act="esplit" style="display:flex;align-items:center;gap:6px;margin-top:8px;padding:8px 2px;text-decoration:none;color:var(--text-primary)"><i class="ti ti-users-plus" aria-hidden="true" style="font-size:17px"></i>Split with someone</button>`;
   else if(E.k==='spend')h+=`<div class="sec" style="margin:18px 0 0"><span>Paid for someone too?</span></div>`+E.ow.map((o,i)=>`<div class="ir"><i class="ti ti-user" aria-hidden="true"></i><span class="it"><span>${esc(o.p)} owes you ${R(o.a)}</span></span><button class="chip" data-act="ow-rm" data-i="${i}">Remove</button></div>`).join('')+`<div style="display:grid;grid-template-columns:1.3fr 1fr auto;gap:6px"><input class="inp" id="owp" list="kpl2" placeholder="Name" autocomplete="off"><input class="inp" id="owa" inputmode="decimal" placeholder="Their share"><button class="chip" data-act="ow-add" style="margin-top:10px;height:50px;padding:0 14px">Add</button></div>${dl('kpl2')}<p class="err" id="owe"></p>`;
   h+=dateRow();
@@ -793,7 +797,7 @@ function saveEntry(){
 }
 function openReview(){
   const L=S.tx.filter(t=>t.rv).sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:0);if(!L.length){closeSheet();return}
-  openSheet(`<div class="sht">Check money in</div><p class="mu" style="margin:0">Income doesn't change your daily limit. Mark money someone paid back, or money that isn't yours.</p><div class="inb" style="max-height:52vh;margin-top:12px">${L.slice(0,40).map(t=>`<div class="pk" style="display:block;cursor:default"><div style="display:flex;gap:12px;align-items:center"><span class="it"><span>${esc(t.name)}</span><span class="mu">${dS(t.date)}</span></span><b>+${R(t.amt)}</b></div><div class="chips" style="margin-top:8px"><button data-act="rv" data-id="${t.id}" data-k="in">Income</button><button data-act="rv" data-id="${t.id}" data-k="pb">Paid back</button><button data-act="rv" data-id="${t.id}" data-k="hold">Not mine</button></div></div>`).join('')}</div>${L.length>1?`<button class="btn" data-act="rv-all">Mark all ${L.length} as income</button>`:''}`);
+  openSheet(`<div class="sht">Check money in</div><p class="mu" style="margin:0">Income doesn't change your daily limit. Mark money someone paid back, or money that isn't yours.</p><div class="inb" style="margin-top:12px">${L.slice(0,40).map(t=>`<div class="pk" style="display:block;cursor:default"><div style="display:flex;gap:12px;align-items:center"><span class="it"><span>${esc(t.name)}</span><span class="mu">${dS(t.date)}</span></span><b>+${R(t.amt)}</b></div><div class="chips" style="margin-top:8px"><button data-act="rv" data-id="${t.id}" data-k="in">Income</button><button data-act="rv" data-id="${t.id}" data-k="pb">Paid back</button><button data-act="rv" data-id="${t.id}" data-k="hold">Not mine</button></div></div>`).join('')}</div>${L.length>1?`<div class="sfoot"><button class="btn" data-act="rv-all">Mark all ${L.length} as income</button></div>`:''}`);
 }
 function openPeople(){
   sheetName='people';const ppl=people();

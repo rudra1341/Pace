@@ -182,6 +182,9 @@ Formulas:
   10. `whatIf()`
 - **Day view (today)** also shows `reviewNote()`, `balCard()` and `bkNote()` (backup reminder).
 - **Sheets:** `openSheet(html)` and `closeSheet()`. Builders:
+  - **Scrolling:** while a sheet is open, `lockPage()` pins the page behind (`body` fixed at its scroll
+    position) and `closeSheet()` → `unlockPage()` restores it, so scrolling a sheet on iPhone never moves the
+    app behind. Each sheet is one scroll: never give a list inside a sheet its own scroll area.
   - **Navigation:** a sheet opened from Settings or People pushes onto `back` and shows a "‹ Settings" /
     "‹ People" link. `done()` returns to the previous sheet (keeping its scroll) or closes.
     `refresh()` redraws the view and the open list sheet (Settings, People, Savings), so removing several
@@ -223,8 +226,9 @@ Formulas:
 - **Pasting a copied file doesn't work on iPhone:** tested on the owner's iPhone, neither the paste box nor
   `navigator.clipboard.read()` receives a PDF copied with Share → Copy. Safari only gives web pages text
   and images. So the statement button opens the file picker, and pasting is for statement text only.
-- **Offline:** `sw.js` saves the page and icon font on first visit, and the PDF and Excel readers the first
-  time they're used. The built-in browsers of some tools block service workers, so test it in Chrome.
+- **Offline:** `sw.js` loads the latest page from the internet when online (waiting at most 3 seconds) and
+  falls back to the saved copy offline, so a push shows up on the next open. It saves the icon font on first
+  visit, and the PDF and Excel readers the first time they're used. The built-in browsers of some tools block service workers, so test it in Chrome.
 - A credit card isn't handled separately: card spends and the card bill both count unless one is marked
   as a transfer.
 - No month-to-month comparison chart yet.
@@ -259,6 +263,9 @@ Formulas:
       swipe-delete two entries in a row, then Undo.
 - [ ] Entry sheets at 375×812: Save is on screen without scrolling, including Paid back with "Show more"
       expanded; Paid back shows one name field; a new spend fits on one screen.
+- [ ] With the page scrolled down, open Settings and scroll it past its end with real scrolling (trackpad or
+      the browser tool's scroll): the sheet scrolls to the end and the page behind doesn't move. Close it:
+      the page is where it was. Same for a long "Check money in" list ("Mark all" stays in the bottom bar).
 - [ ] On a day already over its limit, no "lock into savings" tip shows; the savings card's "ahead of plan"
       counts today's spending.
 - [ ] Check light and dark mode at a narrow iPhone width. No horizontal overflow in sheets.
@@ -306,3 +313,7 @@ Formulas:
   - The statement button opens the file picker directly; pasting is for statement text (iPhone can't
     paste files into web apps).
   - The + button no longer hides when scrolling. Cleaner names for NEFT / IMPS entries.
+- **v4.3:**
+  - Scrolling a sheet no longer scrolls the app behind it (page is frozen while a sheet is open). Lists inside
+    sheets no longer scroll separately; "Mark all as income" sits in the bottom bar.
+  - New versions load on the next open when online; the saved copy is only used offline.

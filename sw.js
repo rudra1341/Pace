@@ -1,7 +1,6 @@
-// Pace offline helper. Keeps a copy of the app and its icon font on the phone,
-// so Pace opens instantly even with no signal.
-// - The page: served from the saved copy, then refreshed in the background.
-//   If a newer version was found, the page is told and offers to reload.
+// Pace offline helper. Keeps a copy of the app and its icon font on the phone.
+// - The page: the latest version from the internet when online (waiting at most 3 seconds),
+//   otherwise the saved copy, so Pace always opens, even with no signal.
 // - Icon font and the PDF / Excel readers (pinned CDN files): saved the first time they load.
 const C = 'pace-v1';
 const ICONS = 'https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3/dist/';
@@ -24,17 +23,20 @@ self.addEventListener('fetch', e => {
 });
 
 async function page(e) {
-  const c = await caches.open(C), hit = await c.match('./');
-  const net = fetch(e.request.url, { cache: 'no-cache' }).then(async res => {
-    if (res.ok && res.type === 'basic') {
-      const body = await res.clone().text(), old = hit ? await hit.clone().text() : null;
-      await c.put('./', res.clone());
-      if (old !== null && old !== body) (await self.clients.matchAll()).forEach(x => x.postMessage('updated'));
-    }
+  const c = await caches.open(C);
+  const net = fetch(e.request.url, { cache: 'no-cache' }).then(res => {
+    if (res.ok && res.type === 'basic') c.put('./', res.clone());
     return res;
-  }).catch(() => null);
-  if (hit) { e.waitUntil(net); return hit; }
-  return (await net) || new Response('Pace is offline and has not been saved on this device yet. Open it once with internet.', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+  });
+  try {
+    const res = await Promise.race([net, new Promise(ok => setTimeout(() => ok(null), 3000))]);
+    if (res) return res;
+  } catch (_) { /* offline: use the saved copy */ }
+  const hit = await c.match('./');
+  if (hit) { e.waitUntil(net.catch(() => {})); return hit; }
+  try { return await net; } catch (_) {
+    return new Response('Pace is offline and has not been saved on this device yet. Open it once with internet.', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+  }
 }
 
 async function lib(r) {
