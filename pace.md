@@ -1,13 +1,14 @@
 # Pace: personal daily budget tracker (iPhone web app)
 
 > **Agents: read this file first.** It explains how the app works so you can edit
-> `index.html` directly. Do not rebuild the app from scratch.
+> `index.html` (and `sw.js`) directly. Do not rebuild the app from scratch.
 
 ## Quick facts
 - **Live app:** https://rudra1341.github.io/Pace/
 - **Repo:** github.com/rudra1341/Pace (GitHub Pages, branch `main`, root folder)
 - **Raw code:** https://raw.githubusercontent.com/rudra1341/Pace/main/index.html
-- **Everything is in one file:** `index.html` (HTML, CSS and vanilla JS). No framework, no build step.
+- **Two files:** `index.html` (HTML, CSS and vanilla JS, the whole app) and `sw.js` (the offline helper).
+  No framework, no build step.
 - **Installed on iPhone** via Safari → Share → Add to Home Screen. `<html class="sa">` switches on
   standalone layout (fixed bottom sheets, floating + button, safe areas).
 - **Owner:** Indian user, ₹ amounts with `en-IN` formatting, timezone Asia/Kolkata, banks with Kotak 811.
@@ -16,11 +17,12 @@
   app have separate storage.
 
 ## Rules for agents
-1. Keep it one self-contained `index.html`. The only external files are:
+1. Keep the app in one self-contained `index.html`. The only other file of ours is `sw.js`, because a
+   service worker must be its own file. The only external files are:
    - Tabler icons webfont: `cdn.jsdelivr.net/npm/@tabler/icons-webfont@3`
    - pdf.js 3.11.174 and SheetJS 0.18.5 from cdnjs, loaded lazily only when a PDF or Excel file is uploaded
-2. **Never break saved data.** If the data shape changes, add a migration guarded by `S.v` (currently `3`)
-   and bump the version.
+2. **Never break saved data.** If the data shape changes, add a step to `migrate()` guarded by `S.v`
+   (currently `4`) and bump the version. `migrate()` also runs on restored backups.
 3. Don't rename existing `data-act` values, the `pace.v1` key, or stored field names.
 4. Keep the iOS fixes:
    - Inputs use a font size of at least 16px, so iOS doesn't zoom in.
@@ -33,13 +35,29 @@
 
 ## Product rules (owner's decisions)
 - **All debits from a statement count as spends**, including card bills, loans and transfers.
-  The owner swipes right to stop counting one.
-- **Money received is never added automatically from statements.** Credits go to `S.inbox`.
-  The owner picks them under + → Received.
+  The owner swipes right to turn one into a transfer (not spending, still out of the bank).
+- **Kinds of entry.** Money out: spend, transfer, or "gave back" (returning someone's money).
+  Money in: income, paid back, or "not mine" (holding someone's money).
+  - **Income never changes the daily limit.** It only changes the bank balance.
+  - **Paid back** reduces spending. Linked to a counted spend in the same month, it reduces that spend
+    (its day and its category). Otherwise it adds to spending money from the day it arrives.
+  - **Not mine** is kept out of "Your money". "Gave back" reduces what is held for that person.
+    If the owner's own money goes below zero while holding someone's money, warn in coral.
+- **Statement credits are added automatically as income, marked "to check"** (`rv`). The owner marks
+  any that were paid back or not theirs. Nothing about money in changes limits unless marked paid back.
+- **Entries added by hand are matched to statements**, so adding spends during the day and importing the
+  statement the next day never doubles anything:
+  - Same direction, exact amount, within 3 days: linked (`sb`), keeping the owner's name and category.
+  - Spends with an amount close but not exact (within ₹10 or 3%): the owner is asked "Same spend?".
+  - A hand-added entry that a statement covering its date doesn't contain shows "not in statement".
+    "Paid in cash" entries are never expected in a statement and never touch the bank balance.
+- **Bank balance:** the latest balance from a statement's balance column, or typed in by the owner,
+  plus every entry after it. Shown as "Your money" (bank minus money held for others).
+- **People:** names match when one is the first part of the other ("Priya" and "Priya Sharma").
 - **Failed payments:** if a debit has a matching reversal credit within 6 days, both are dropped.
-- **Money received** (added by hand or picked from the inbox) increases that month's spending money and
-  is spread over the remaining days.
 - **Daily limit is adaptive:** money left ÷ days left, recalculated every day.
+- **Over or under for a day** is always judged against that day's own limit (adaptive, or the recovery
+  plan's): in the Day view, calendar, week chart, streak and "Days over limit". Done by `overDay(st,i)`.
 - **Usual daily limit** = (monthly budget − savings target) ÷ days in the month.
 - **Recovery plan:** when over plan, offer next 3, 5, 7 or 10 days, or the rest of the month,
   to get back to the usual limit.
@@ -48,6 +66,7 @@
   - "Lock" lets the owner choose an amount to move out of spending money.
   - Shows a "Saved since" total and an optional goal with an estimated date.
 - **After a statement upload,** open the month view of the latest month in that statement.
+- **Backups:** remind the owner when there's no backup or the last one is over 7 days old.
 - **Design:**
   - Colours come from CSS tokens, with light and dark mode.
   - Teal `#1D9E75` means good, coral `#D85A30` means over, amber `#BA7517` means warning.
@@ -58,15 +77,29 @@
 ## Data model (`S`, saved as JSON in `localStorage['pace.v1']`)
 ```js
 S = {
-  v: 3,                                  // data version, used for migrations
+  v: 4,                                  // data version, used by migrate()
   bud: {'0000-00': 15000, '2026-12': 20000},
                                          // budget per month; applies from that month onwards;
                                          // '0000-00' is the default
-  tx: [{ id, date:'YYYY-MM-DD', name, cat, amt /* always positive */, on /* counted? */,
-         k /* 'in' = money received */, b /* statement batch id */, m /* 1 = added by hand */ }],
-  imp: [{ id, a:'from date', b:'to date', n:count, f:'file name' }],   // statement uploads
-  inbox: [{ id, date, name, amt, key, b }],  // credits from statements waiting to be picked
-  seen: ['date|amt|name'],                  // credit keys already added or cleared (capped at 3000)
+  tx: [{ id, date:'YYYY-MM-DD', name, cat, amt /* always positive */,
+         on    /* spends: true = spend, false = transfer; other kinds: always true */,
+         k     /* undefined = spend or transfer; 'ret' = gave back someone's money (out);
+                  'in' = income, 'pb' = paid back, 'hold' = not mine (all money in) */,
+         p     /* person, for pb / hold / ret */,  pf /* pb: id of the spend it pays back */,
+         ow    /* spends: [{p:'Rahul', a:400}], people who owe the owner their share */,
+         cash  /* 1 = paid in cash, never touches the bank */,
+         rv    /* 1 = statement money-in still to check */,
+         b     /* statement batch id (added by that statement) */,
+         sb    /* hand-added entry matched to statement batch sb */,
+         sk    /* 'date|amt|name' as it appeared in the statement, for duplicate checks */,
+         oa    /* original amount before a "Same spend?" match changed it */,
+         m     /* 1 = added by hand */,  c /* created, ms (for the balance) */ }],
+  imp: [{ id, a:'from date', b:'to date', n:count, f:'file name', pa /* balance before, for undo */ }],
+  bal: null | { amt, date, at /* ms */, src:'s' | 'm', b /* batch id when from a statement */ },
+                                         // balance at the end of `date`; entries dated later, or on
+                                         // `date` but created after `at`, are added to it
+  lb: null | 'YYYY-MM-DD',               // last backup
+  seen: ['date|amt|name'],               // old v3 cleared credits, still skipped on import
   rules: { 'Merchant name': 'Category' },   // "use this category for every X"
   plan: null | { ym:'YYYY-MM', a:startDay, e:endDay },   // active recovery plan
   sv: null | { t:monthlyTarget, g:goalAmount, gn:'goal name', from:'YYYY-MM' },
@@ -74,7 +107,8 @@ S = {
 }
 ```
 Categories (`CATS`): Groceries, Food, Transport, Shopping, Bills, Fun, Health, Cash, plus `OTHER`.
-Received entries use the `Received` category. Auto-categorising is done by keyword regex in `catOf()`.
+Money-in entries use the `Received` category. `look(t)` gives the label, icon and colour for any entry.
+Auto-categorising is done by keyword regex in `catOf()`.
 
 ## Core maths: `stats(ym)`
 | Value | Meaning |
@@ -84,14 +118,17 @@ Received entries use the `Received` category. Auto-categorising is done by keywo
 | `Bs = Bf − T` | Spending budget |
 | `base = Bs / D` | Usual daily limit |
 | `B = Bs − (locks with d = 0)` | Spending budget after whole-month locks |
-| `d[] / r[] / k[]` | Spends, money received and locks per day |
-| `cs / cum / cr` | Running totals: spends / spends + locks / money received |
+| `d[] / r[] / k[]` | Spends (minus linked paybacks, from `pbSplit()`), unlinked paybacks, and locks per day |
+| `cs / cum / cr` | Running totals: spends / spends + locks / unlinked paybacks |
 
 Formulas:
 - `allow(i) = (B + cr[i-1] − cum[i-2]) / (D − i + 1)`: adaptive limit for day `i` (1-based)
 - `left = Bs + rec − spent − lockN` and `ahead = left / daysLeft`
 - `pace = spent / asOf`, `proj = spent + pace × daysLeft`, which gives `runOut` and `ranOut` days
-- `avail` = spending money (`Bs` + money received − locks), and `saveProj = Bf + rec − proj`
+- `avail` = spending money (`Bs` + unlinked paybacks − locks), and `saveProj = Bf + rec − proj`
+- `overDay(st,i)`: day `i` spent more than `lim(st,i)`. Used everywhere a day is called over.
+- `balInfo()`: `bank` (balance + entries since), `held` (money held for people), `mine = bank − held`
+- `people()`: per person, `owe` (their shares − paybacks) and `hold` (held − given back)
 - `planRaw(st,i,p) = (B + cr[i-1] − cum[i-2] − (D − p.e) × base) / (p.e − i + 1)`
 - `lim(st,i)`: the plan limit if a plan is active, otherwise `allow(i)`
 - `surplus(st,i)`: money at the start of day `i`, minus remaining days × `base`, rounded down to ₹10
@@ -104,6 +141,7 @@ Formulas:
    - **PDF:** `pdfLines` (pdf.js) → `fromLines`
    - **Excel:** SheetJS, choosing the sheet with the most rows → `fromRows`
    - **CSV / TXT:** `decode` → `csv` → `fromRows`
+   - **Pasted text** (`importText`): with a header row → `fromRows`, otherwise `fromLines`
 2. `fromRows`:
    - Finds the header row: one containing "date" plus withdrawal, debit or amount.
    - Maps columns, preferring the transaction date over the value date.
@@ -114,15 +152,18 @@ Formulas:
    - Amounts must have 2 decimals.
    - The change in balance decides debit vs credit.
    - Lines without a date are added to the previous description.
-4. Each output row is `{date, desc, amt (debit), cr (credit)}`, which goes to `addParsed`:
+4. Each output row is `{date, desc, amt (debit), cr (credit), bal}`, which goes to `addParsed`:
    - Reversal pairing using the `REV` regex
-   - Credits go to the inbox
-   - Debits go to `tx`, deduplicated as a multiset on `date|amt|name`
+   - Duplicates: a multiset of `date|amt|name` keys from existing entries and their `sk`
+   - Matching to hand-added entries (exact, then close amounts queued for `openNear()`)
+   - New debits become spends; new credits become income marked `rv`
+   - The balance after the latest row updates `S.bal` when it's newer or different
    - `niceName()` cleans UPI narrations into readable names
+   - `removeImp(id)` undoes all of it, including links, changed amounts and the balance
 5. Password-protected PDFs open `askPw()`.
 
 ## UI map
-- **Header:** `#bl` (budget label), Upload, Settings. Segmented control Day/Week/Month (`#pill`).
+- **Header:** `#bl` (budget label), Add a statement (choose a file or paste), Settings. Segmented control Day/Week/Month (`#pill`).
   Navigation row: previous, `#nl` label, `#tdy` "Back to today", next.
 - **`render(d, q)`** draws `dayV()`, `weekV()`, `monthV()` or `onboard()` into `#view`.
   `d` is the slide direction (1, −1 or 0). `q` means quiet, with no animation.
@@ -130,18 +171,23 @@ Formulas:
   `[data-n]` count-up), then `bindRows()` for swipeable rows and `initWF()` for the What-if card.
 - **Month view, in order:**
   1. Summary card
-  2. `covNote` (partial-statement note)
+  2. `covNote` (partial-statement note), then `reviewNote()` (money in to check)
   3. Metrics
   4. Outlook
   5. `recovery()`
-  6. `savingsCard()`
+  6. `balCard()` (Your money, people) and `savingsCard()`
   7. Spending-vs-limit chart (`cumChart`)
   8. Calendar heatmap
   9. Categories
   10. `whatIf()`
+- **Day view (today)** also shows `reviewNote()`, `balCard()` and `bkNote()` (backup reminder).
 - **Sheets:** `openSheet(html)` and `closeSheet()`. Builders:
-  - `openAdd(type, keep)`: Spent / Received, with the inbox picker for Received
-  - `openEdit(t)`
+  - `openEntry(t, kind, fromReview)`: add or edit any entry. State lives in `E`; `drawEntry()`
+    redraws it, `readEntry()` keeps typed values, `saveEntry()` saves. `pbCands()` suggests spends
+    for a payback.
+  - `openReview()`: money in to check. `openPeople()`. `openBal()`: type in the bank balance.
+  - `openUp()` and `openPaste()`: add a statement by file or by pasting. `openNear()`: the
+    "Same spend?" question after an import.
   - `openSet()`
   - `openSv()`: savings settings
   - `openLock(def)` and `lkUpd()`: lock amount
@@ -152,33 +198,51 @@ Formulas:
 - **Gestures:**
   - Swipe `#view` sideways: previous / next period
   - Swipe a row left: delete (with undo)
-  - Swipe a row right: count / stop counting
+  - Swipe a row right: spend ↔ transfer (other kinds open the edit sheet)
   - Drag a sheet's handle down: close
   - The + button hides while scrolling down
 - **Clicks:** one delegated listener on `#pc` handles every `data-act` value:
   - Navigation: `seg prev next today day`
-  - Entries: `edit add addtype save-add save-edit del-edit dpick cat`
-  - Statements and money received: `up up-recv pick-in add-in clear-in rm-imp pw-go`
+  - Entries: `edit add edir ekind epf ow-add ow-rm e-save del-edit dpick cat`
+  - Money in and people: `review rv rv-all people bal-set bal-save bal-off`
+  - Statements: `upm up paste rm-imp pw-go nm-yes nm-no`
+  - Backup: `bk rs rs-go close`
   - Recovery plan: `plan plan-stop`
   - Savings: `lock lkset lock-go unlock sv-open sv-save sv-off`
   - Settings and setup: `set save-set sample start clear`
 
 ## Known limitations and ideas not built yet
-- iOS doesn't let apps read SMS or other apps' notifications. A Kotak SMS sync through an iPhone
-  Shortcuts automation was discussed but not built. It needs sample Kotak SMS texts first.
-- No backup / export / restore yet. Recommended next feature.
+- iOS doesn't let apps read SMS. The owner chose to keep adding entries and uploading statements by hand.
+- **Pasting a copied file** works in Chrome. Whether iPhone Safari passes a copied PDF or CSV file to a web
+  page is not confirmed: if it doesn't, the paste box says so and "Choose the file instead" opens the picker.
+- **Offline:** `sw.js` saves the page and icon font on first visit, and the PDF and Excel readers the first
+  time they're used. The built-in browsers of some tools block service workers, so test it in Chrome.
+- A credit card isn't handled separately: card spends and the card bill both count unless one is marked
+  as a transfer.
 - No month-to-month comparison chart yet.
-- The inbox keeps the newest 300 credits and shows 40.
 
 ## Test checklist
 - [ ] Settings → Load sample data. Day, Week and Month all render. Swiping changes the period.
       Back to today works.
 - [ ] + → type "450 swiggy yesterday": the amount, Food and Yesterday fill in. Save it.
-- [ ] Add money received. Edit an entry. Delete it, then undo. Swipe right to stop counting it.
+      Type "2 pizzas 450 dominos": the amount is ₹450, not ₹2.
+- [ ] Add a spend with "Paid for someone too?" (Rahul ₹400). Add money in → Paid back from Rahul: the spend
+      is suggested and ticked; after saving it shows "₹400 paid back" and the day's total drops.
+- [ ] Add money in → Not mine (Amit ₹5,000), then money out → Gave back (Amit ₹3,000). "Your money" leaves
+      out the ₹2,000 still held. Spend more than your own money: the coral warning appears.
+- [ ] A "Paid in cash" spend counts as spending but doesn't change the bank balance.
+- [ ] Edit an entry. Delete it, then undo. Swipe right to switch a spend and a transfer.
 - [ ] Upload a CSV, an Excel file and a PDF. Uploading again adds no duplicates.
       Undo on the import toast works.
+- [ ] Add spends by hand, then import a statement with them: they're matched, not duplicated; a close
+      amount asks "Same spend?"; the balance updates. Removing the statement in Settings undoes it all.
+- [ ] Paste a copied statement file, and pasted rows of text. Junk text shows a message.
+- [ ] Statement credits show "to check". Mark one as income, one as paid back, and "Mark all as income".
+- [ ] Settings → Back up now saves a file. Restore from it after deleting all data. A non-backup file is refused.
+- [ ] In Chrome: open, reload, stop the server, reload. Pace still opens, with icons.
 - [ ] Add a big spend today: the recovery card appears. Choose a plan, then stop it.
 - [ ] Set a savings target. Lock an amount (the slider preview updates). Unlock it. The goal date shows.
+- [ ] With data saved, Settings → Replace with sample data asks for a second tap, and Undo brings the data back.
 - [ ] Check light and dark mode at a narrow iPhone width. No horizontal overflow in sheets.
 
 ## Changelog
@@ -199,3 +263,17 @@ Formulas:
   - Savings: monthly target, locks, "Saved since" total, goal with estimated date.
 - **v3.3:** Lock sheet to choose the amount (input, slider and quick chips, with a preview of the new
   daily limit). The forecast says so when no spends are recorded yet.
+- **v3.4:**
+  - "Replace with sample data" needs a second tap and can be undone, so real data can't be wiped by mistake.
+  - Smart entry picks the amount correctly: a number marked with ₹ / rs wins, otherwise the largest number.
+  - Calendar, week chart, streak and "Days over limit" now use each day's own limit, matching the Day view.
+    The week chart marks each day's limit.
+- **v4.0 (`S.v = 4`):**
+  - Money in has three kinds: income (never changes limits), paid back (reduces spending, linked to the
+    spend), not mine (kept out of your money). Money out adds transfer and "gave back".
+  - Bank balance from statements or typed in, shown as "Your money" with money held for others apart.
+  - People list: who owes the owner, and whose money they're holding. Split a spend with "Paid for someone too?".
+  - Statement credits are added as income to check, replacing the inbox. v3 received entries became income.
+  - Entries added by hand are matched to statements, so importing the next day doesn't duplicate them.
+    "Paid in cash" spends stay out of the bank balance.
+  - Paste a copied statement file or text. Backup and restore, with a weekly reminder. Works offline (`sw.js`).
