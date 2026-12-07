@@ -163,7 +163,7 @@ Formulas:
 5. Password-protected PDFs open `askPw()`.
 
 ## UI map
-- **Header:** `#bl` (budget label), Add a statement (choose a file or paste), Settings. Segmented control Day/Week/Month (`#pill`).
+- **Header:** `#bl` (budget label), Add a statement (opens the file picker), Settings. Segmented control Day/Week/Month (`#pill`).
   Navigation row: previous, `#nl` label, `#tdy` "Back to today", next.
 - **`render(d, q)`** draws `dayV()`, `weekV()`, `monthV()` or `onboard()` into `#view`.
   `d` is the slide direction (1, −1 or 0). `q` means quiet, with no animation.
@@ -188,9 +188,11 @@ Formulas:
     things in a row never closes the sheet. Openers that need this set `sheetName` first.
   - `openEntry(t, kind, fromReview)`: add or edit any entry. State lives in `E`; `drawEntry()`
     redraws it, `readEntry()` keeps typed values, `saveEntry()` saves. `pbCands()` suggests spends
-    for a payback.
+    for a payback (top 3, then "Show more"). Paid back / Not mine / Gave back show only the person
+    field. "Split with someone" stays folded until tapped. Save (and Delete) sit in a sticky `.sfoot`
+    bar, so they're always on screen: put the main button of any long sheet there.
   - `openReview()`: money in to check. `openPeople()`. `openBal()`: type in the bank balance.
-  - `openUp()` and `openPaste()`: add a statement by file or by pasting. `openNear()`: the
+  - `openPaste()`: paste statement text (Settings). `openUp()` is no longer used. `openNear()`: the
     "Same spend?" question after an import.
   - `openSet()`
   - `openSv()`: savings settings
@@ -204,7 +206,7 @@ Formulas:
   - Swipe a row left: delete (with undo)
   - Swipe a row right: spend ↔ transfer (other kinds open the edit sheet)
   - Drag a sheet's handle down: close
-  - The + button hides while scrolling down
+  - The + button always stays on screen (the owner found hiding it confusing)
 - **Clicks:** one delegated listener on `#pc` handles every `data-act` value:
   - Navigation: `seg prev next today day`
   - Entries: `edit add edir ekind epf ow-add ow-rm e-save del-edit dpick cat`
@@ -218,10 +220,9 @@ Formulas:
 
 ## Known limitations and ideas not built yet
 - iOS doesn't let apps read SMS. The owner chose to keep adding entries and uploading statements by hand.
-- **Pasting a copied file:** tested on the owner's iPhone, the paste box receives nothing from a PDF copied
-  with Share → Copy. The Paste button (`pasteRead()`, using `navigator.clipboard.read()`) is the other route;
-  if it fails too, its message lists the types the phone offered. Copied text works either way.
-  "Choose the file instead" always works.
+- **Pasting a copied file doesn't work on iPhone:** tested on the owner's iPhone, neither the paste box nor
+  `navigator.clipboard.read()` receives a PDF copied with Share → Copy. Safari only gives web pages text
+  and images. So the statement button opens the file picker, and pasting is for statement text only.
 - **Offline:** `sw.js` saves the page and icon font on first visit, and the PDF and Excel readers the first
   time they're used. The built-in browsers of some tools block service workers, so test it in Chrome.
 - A credit card isn't handled separately: card spends and the card bill both count unless one is marked
@@ -256,6 +257,8 @@ Formulas:
       Settings → People → edit or delete an entry → back in People, still with "‹ Settings";
       unlock two locks in a row; answer two "Same spend?" questions and check two money-in entries in a row;
       swipe-delete two entries in a row, then Undo.
+- [ ] Entry sheets at 375×812: Save is on screen without scrolling, including Paid back with "Show more"
+      expanded; Paid back shows one name field; a new spend fits on one screen.
 - [ ] On a day already over its limit, no "lock into savings" tip shows; the savings card's "ahead of plan"
       counts today's spending.
 - [ ] Check light and dark mode at a narrow iPhone width. No horizontal overflow in sheets.
@@ -297,3 +300,9 @@ Formulas:
     or People have a back link and return there after saving or deleting.
   - Paste button that reads the clipboard directly, with a clear message listing what the phone offered.
   - "Ahead of plan" and the lock suggestion count what's already spent today; no lock tip on a day that's over.
+- **v4.2:**
+  - Entry sheet redesign: Save always visible in a bar at the bottom, one person field for paid back /
+    not mine / gave back, top 3 spend suggestions with "Show more", "Split with someone" folded away.
+  - The statement button opens the file picker directly; pasting is for statement text (iPhone can't
+    paste files into web apps).
+  - The + button no longer hides when scrolling. Cleaner names for NEFT / IMPS entries.

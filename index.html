@@ -106,6 +106,10 @@ input[type=range]{accent-color:var(--text-primary)}
 .row .a.mu2{color:var(--text-secondary)}.pk b.amt{color:var(--text-primary)}.tick{color:var(--text-success);font-size:13px;vertical-align:-1px}
 .nbtn{width:100%;border:0;text-align:left;color:inherit;cursor:pointer}.nbtn>i:last-child{margin-left:auto;color:var(--text-muted)}
 .shb{display:flex;align-items:center;gap:2px;margin:-4px 0 4px -4px;padding:4px;text-decoration:none;font-size:14px}.shb i{font-size:17px}
+.sfoot{position:sticky;bottom:calc(-22px - env(safe-area-inset-bottom));z-index:2;display:flex;gap:8px;margin:14px -18px calc(-22px - env(safe-area-inset-bottom));padding:10px 18px calc(12px + env(safe-area-inset-bottom));background:var(--surface-2);border-top:0.5px solid var(--border)}.sfoot .btn{margin:0}.sfoot .btn.del{flex:none;width:54px;padding:0;color:var(--text-danger)}
+.sh .inp.amt{height:60px;font-size:32px}
+.pk.sm{padding:8px 12px}.pk.sm .ckb{width:20px;height:20px}
+.lab{display:block;font-size:12px;color:var(--text-secondary);margin:14px 2px -4px}
 .fab{display:none}.nob .seg,.nob .nv{display:none}
 .sa .hadd{display:none}.sa .top{position:sticky;top:0;z-index:6;padding-top:env(safe-area-inset-top);background:var(--surface-1)}
 .sa .ov{position:fixed}.sa .sh{left:0;right:0;bottom:0;top:auto!important;max-height:90vh;overflow-y:auto;overflow-x:hidden;border-radius:24px 24px 0 0;padding-bottom:calc(22px + env(safe-area-inset-bottom));transform:translateY(100%)}.sa .ov.on .sh{transform:none}
@@ -115,7 +119,7 @@ input[type=range]{accent-color:var(--text-primary)}
 </style>
 <div class="pc" id="pc">
 <div class="top">
-<div class="hd"><div class="nm"><b>Pace</b><span id="bl">Daily budget tracker</span></div><button class="ib" data-act="upm" aria-label="Add a statement"><i class="ti ti-file-upload" aria-hidden="true"></i></button><button class="ib hadd" data-act="add" aria-label="Add an entry"><i class="ti ti-plus" aria-hidden="true"></i></button><button class="ib" data-act="set" aria-label="Settings"><i class="ti ti-adjustments-horizontal" aria-hidden="true"></i></button></div>
+<div class="hd"><div class="nm"><b>Pace</b><span id="bl">Daily budget tracker</span></div><button class="ib" data-act="up" aria-label="Add a statement"><i class="ti ti-file-upload" aria-hidden="true"></i></button><button class="ib hadd" data-act="add" aria-label="Add an entry"><i class="ti ti-plus" aria-hidden="true"></i></button><button class="ib" data-act="set" aria-label="Settings"><i class="ti ti-adjustments-horizontal" aria-hidden="true"></i></button></div>
 <div class="seg"><span class="pill" id="pill"></span><button data-act="seg" data-v="day">Day</button><button data-act="seg" data-v="week">Week</button><button data-act="seg" data-v="month">Month</button></div>
 <div class="nv"><button class="ib" data-act="prev" aria-label="Previous"><i class="ti ti-chevron-left" aria-hidden="true"></i></button><div class="nl"><span id="nl"></span><button class="chip" id="tdy" data-act="today"><i class="ti ti-arrow-back-up" aria-hidden="true"></i>Back to today</button></div><button class="ib" data-act="next" aria-label="Next"><i class="ti ti-chevron-right" aria-hidden="true"></i></button></div>
 </div>
@@ -189,7 +193,7 @@ const STOP=/^(upi|dr|cr|neft|imps|rtgs|pos|ach|nach|mmt|ecom|payment|paid|p2m|p2
 const NOISE=/\b(upi|pvt|ltd|limited|private|india|technologies|tech|services|solutions|ventures|payment|payments)\b\.?/gi;
 function niceName(s){
   s=String(s||'').replace(/\s+/g,' ').trim();
-  const p=s.split(/[\/|*:\-]+/).map(x=>x.replace(/\b[x*\d]{4,}\b/gi,'').replace(/^(pos|ecom|nwd|atm|ach|nach|ib|mb)\s+/i,'').trim()).filter(x=>/[a-z]{3,}/i.test(x)&&!STOP.test(x)&&!x.includes('@')&&!/^[A-Z]{4}0[A-Z0-9]{6}$/i.test(x));
+  const p=s.split(/[\/|*:\-]+/).map(x=>x.replace(/\b[x*\d]{4,}\b/gi,'').replace(/\b(?=[a-z]*\d)(?=\d*[a-z])[a-z\d]{8,}\b/gi,'').replace(/^(?:(?:neft|imps|rtgs|upi|pos|ecom|nwd|atm|ach|nach|ib|mb)\s+)+(?:(?:cr|dr)\s+)?/i,'').trim()).filter(x=>/[a-z]{3,}/i.test(x)&&!STOP.test(x)&&!x.includes('@')&&!/^[A-Z]{4}0[A-Z0-9]{6}$/i.test(x));
   let n=(p[0]||s.replace(/\d{5,}/g,'')).trim();
   const c=n.replace(NOISE,'').replace(/\s+/g,' ').trim();if(c.length>=3)n=c;
   n=n.slice(0,36);
@@ -746,21 +750,26 @@ function pbCands(){
 }
 const gapD=(a,b)=>Math.abs(fromIso(a)-fromIso(b))/864e5;
 function drawEntry(){
-  const inn=INK.includes(E.k),ed=!!E.id,names=people().map(p=>p.n),dl=id=>`<datalist id="${id}">${names.map(n=>`<option value="${esc(n)}">`).join('')}</datalist>`;
+  const inn=INK.includes(E.k),ed=!!E.id,per=E.k==='pb'||E.k==='hold'||E.k==='ret',names=people().map(p=>p.n),dl=id=>`<datalist id="${id}">${names.map(n=>`<option value="${esc(n)}">`).join('')}</datalist>`;
   let h=`<div class="tt"><button data-act="edir" data-d="out" class="${inn?'':'on'}">Money out</button><button data-act="edir" data-d="in" class="${inn?'on':''}">Money in</button></div>`;
   h+=`<div class="chips" style="margin-top:12px">${(inn?KI:KO).map(([k,l])=>`<button data-act="ekind" data-k="${k}" class="${k===E.k?'on':''}">${l}</button>`).join('')}</div><p class="mu" style="font-size:12px;margin:8px 2px 0">${KH[E.k]}</p>`;
   h+=`<input class="inp amt" id="aa" inputmode="decimal" placeholder="₹0" value="${esc(E.amt)}" aria-label="Amount"><p class="err" id="ae"></p>`;
   const ph={spend:'What was it? e.g. 450 Swiggy yesterday',transfer:'What was it? e.g. Card bill',ret:'Note, e.g. returned rent money',in:'Where from? e.g. 1000 salary',pb:'Note, e.g. dinner',hold:'Note, e.g. for his rent'}[E.k];
-  h+=`<input class="inp" id="an" placeholder="${ph}" value="${esc(E.name)}" aria-label="Name" autocomplete="off"><p class="hint" id="hint"></p>`;
-  if(E.k==='pb'||E.k==='hold'||E.k==='ret')h+=`<input class="inp" id="kp" list="kpl" placeholder="${E.k==='pb'?'Who paid you back?':E.k==='hold'?'Whose money is it?':'Whose money are you giving back?'}" value="${esc(E.p)}" aria-label="Person" autocomplete="off">${dl('kpl')}<p class="err" id="kpe"></p>`;
+  // Paid back / Not mine / Gave back: just the person (the entry is named after them, or keeps its bank name).
+  if(per){const lb=E.k==='pb'?'Who paid you back?':E.k==='hold'?'Whose money is it?':'Whose money are you giving back?';
+    h+=`<label class="lab" for="kp">${lb}</label><input class="inp" id="kp" list="kpl" placeholder="Name" value="${esc(E.p)}" autocomplete="off">${dl('kpl')}<p class="err" id="kpe"></p>`;
+    const t=ed&&S.tx.find(x=>x.id===E.id);if(t&&t.b&&t.name!==E.p)h+=`<p class="mu" style="font-size:12px;margin:6px 2px 0">In the statement as ${esc(t.name)}</p>`}
+  else h+=`<input class="inp" id="an" placeholder="${ph}" value="${esc(E.name)}" aria-label="Name" autocomplete="off"><p class="hint" id="hint"></p>`;
   if(E.k==='spend')h+=catRow(pick);
-  if(E.k==='pb')h+=`<div class="sec" style="margin:16px 0 8px"><span>Which spend was it for?</span></div><div class="inb">${pbCands().map(x=>`<button class="pk${E.pf===x.t.id?' on':''}" data-act="epf" data-id="${x.t.id}"><span class="ckb"><i class="ti ti-check" aria-hidden="true"></i></span><span class="it"><span>${esc(x.t.name)}${x.ow?', split with '+esc(E.p):''}</span><span class="mu">${dS(x.t.date)}, ${x.t.cat}</span></span><b class="amt">${R(x.t.amt)}</b></button>`).join('')}<button class="pk${E.pf?'':' on'}" data-act="epf" data-id=""><span class="ckb"><i class="ti ti-check" aria-hidden="true"></i></span><span class="it"><span>Not for one spend</span><span class="mu">Adds to your spending money from that day</span></span></button></div>`;
-  if(E.k==='spend')h+=`<div class="sec" style="margin:18px 0 0"><span>Paid for someone too?</span></div>`+E.ow.map((o,i)=>`<div class="ir"><i class="ti ti-user" aria-hidden="true"></i><span class="it"><span>${esc(o.p)} owes you ${R(o.a)}</span></span><button class="chip" data-act="ow-rm" data-i="${i}">Remove</button></div>`).join('')+`<div style="display:grid;grid-template-columns:1.3fr 1fr auto;gap:6px"><input class="inp" id="owp" list="kpl2" placeholder="Name" autocomplete="off"><input class="inp" id="owa" inputmode="decimal" placeholder="Their share"><button class="chip" data-act="ow-add" style="margin-top:10px;height:50px;padding:0 14px">Add</button></div>${dl('kpl2')}<p class="err" id="owe"></p>`;
+  if(E.k==='pb'){const all=pbCands(),sel=all.filter(x=>x.t.id===E.pf),rest=all.filter(x=>x.t.id!==E.pf),list=E.more?all:sel.concat(rest).slice(0,3);
+    h+=`<div class="sec" style="margin:16px 0 8px"><span>Which spend was it for?</span>${all.length>list.length?`<button class="lnk" data-act="emore" style="padding:0">Show ${all.length-list.length} more</button>`:''}</div><div class="inb" style="max-height:none">${list.map(x=>`<button class="pk sm${E.pf===x.t.id?' on':''}" data-act="epf" data-id="${x.t.id}"><span class="ckb"><i class="ti ti-check" aria-hidden="true"></i></span><span class="it"><span>${esc(x.t.name)}${x.ow?', split with '+esc(E.p):''}</span><span class="mu">${dS(x.t.date)}, ${x.t.cat}</span></span><b class="amt">${R(x.t.amt)}</b></button>`).join('')}<button class="pk sm${E.pf?'':' on'}" data-act="epf" data-id=""><span class="ckb"><i class="ti ti-check" aria-hidden="true"></i></span><span class="it"><span>Not for one spend</span><span class="mu">Adds to your spending money from that day</span></span></button></div>`}
+  if(E.k==='spend'&&!E.ow.length&&!E.split)h+=`<button class="lnk" data-act="esplit" style="display:flex;align-items:center;gap:6px;margin-top:8px;padding:8px 2px;text-decoration:none;color:var(--text-primary)"><i class="ti ti-users-plus" aria-hidden="true" style="font-size:17px"></i>Split with someone</button>`;
+  else if(E.k==='spend')h+=`<div class="sec" style="margin:18px 0 0"><span>Paid for someone too?</span></div>`+E.ow.map((o,i)=>`<div class="ir"><i class="ti ti-user" aria-hidden="true"></i><span class="it"><span>${esc(o.p)} owes you ${R(o.a)}</span></span><button class="chip" data-act="ow-rm" data-i="${i}">Remove</button></div>`).join('')+`<div style="display:grid;grid-template-columns:1.3fr 1fr auto;gap:6px"><input class="inp" id="owp" list="kpl2" placeholder="Name" autocomplete="off"><input class="inp" id="owa" inputmode="decimal" placeholder="Their share"><button class="chip" data-act="ow-add" style="margin-top:10px;height:50px;padding:0 14px">Add</button></div>${dl('kpl2')}<p class="err" id="owe"></p>`;
   h+=dateRow();
   if(E.k==='spend')h+=`<label class="ck"><input type="checkbox" id="ecash"${E.cash?' checked':''}> Paid in cash, not from my bank account</label>`;
   if(ed&&E.k==='spend'&&E.name)h+=`<label class="ck"><input type="checkbox" id="eall"${E.rule?' checked':''}> Use this category for every ${esc(E.name)} spend</label>`;
-  h+=`<button class="btn pri" data-act="e-save">${ed?'Save changes':E.k==='spend'?'Add spend':'Add'}</button>`;
-  if(ed)h+=`<button class="btn dg" data-act="del-edit">Delete</button>`;
+  // Save stays visible at the bottom of the sheet, however long it is.
+  h+=`<div class="sfoot">${ed?`<button class="btn del" data-act="del-edit" aria-label="Delete"><i class="ti ti-trash" aria-hidden="true"></i></button>`:''}<button class="btn pri" data-act="e-save">${ed?'Save changes':E.k==='spend'?'Add spend':'Add'}</button></div>`;
   openSheet(h);
 }
 function saveEntry(){
@@ -770,7 +779,7 @@ function saveEntry(){
   if(E.k==='pb'&&E.pf){const sp=S.tx.find(x=>x.id===E.pf),o=sp&&sp.ow&&(sp.ow.find(o=>samePerson(o.p,pp))||(!pp&&sp.ow.length===1&&sp.ow[0]));if(o)pp=o.p}
   if((E.k==='hold'||E.k==='ret')&&!pp){$('kpe').textContent='Enter a name';return}
   let t=E.id&&S.tx.find(x=>x.id===E.id);const isNew=!t;if(isNew)t={id:uid(),m:1,c:Date.now()};
-  const old=t.name,nm=(q.name||old||(E.k==='spend'?'Spend':E.k==='transfer'?'Transfer':pp||'Money in')).slice(0,40);
+  const per=E.k==='pb'||E.k==='hold'||E.k==='ret',old=t.name,nm=((per?(t.b?old:pp||old):q.name||old)||(E.k==='spend'?'Spend':E.k==='transfer'?'Transfer':pp||'Money in')).slice(0,40);
   t.amt=Math.round(v*100)/100;t.name=nm;t.date=addDate>TODAY?TODAY:addDate;
   ['k','p','pf','ow','cash','rv'].forEach(x=>delete t[x]);
   if(E.k==='spend'||E.k==='transfer'){t.on=E.k==='spend';t.cat=pick||S.rules[nm]||catOf(nm);if(E.k==='spend'){if(E.cash)t.cash=1;if(E.ow.length)t.ow=E.ow}}
@@ -795,7 +804,7 @@ function openPeople(){
 }
 function openBal(){const I=balInfo();openSheet(`<div class="sht">Your bank balance</div><p class="mu" style="margin:0">Enter what your bank app shows right now. Pace then adds and takes away every entry after this.</p><input class="inp amt" id="bla" inputmode="decimal" placeholder="₹0" value="${I?Math.round(I.bank):''}" aria-label="Bank balance"><p class="err" id="ble"></p><button class="btn pri" data-act="bal-save">Save balance</button>${S.bal?`<button class="btn dg" data-act="bal-off">Stop tracking my balance</button>`:''}`)}
 function openUp(){openSheet(`<div class="sht">Add a statement</div><p class="mu" style="margin:0">CSV, Excel or PDF from your net banking. Locked PDFs work too.</p><button class="btn pri" data-act="up"><i class="ti ti-file-upload" aria-hidden="true"></i>Choose a file</button><button class="btn" data-act="paste"><i class="ti ti-clipboard" aria-hidden="true"></i>Paste a copied file</button>`)}
-function openPaste(){openSheet(`<div class="sht">Paste a statement</div><p class="mu" style="margin:0">Copy the statement (Share, then Copy), then tap Paste.</p><button class="btn pri" data-act="paste-go"><i class="ti ti-clipboard" aria-hidden="true"></i>Paste</button><div class="dv">or tap the box and paste</div><div class="pz" id="pz" contenteditable="true" inputmode="none" role="textbox" aria-label="Paste the statement here"></div><p class="err" id="pze"></p><button class="btn" data-act="up"><i class="ti ti-file-upload" aria-hidden="true"></i>Choose the file instead</button>`)}
+function openPaste(){openSheet(`<div class="sht">Paste statement text</div><p class="mu" style="margin:0">Copy rows from your net banking page or text from a statement, then tap Paste. iPhone doesn't let Pace paste a copied PDF or CSV file: use "Choose the file instead" for those.</p><button class="btn pri" data-act="paste-go"><i class="ti ti-clipboard" aria-hidden="true"></i>Paste</button><div class="dv">or tap the box and paste</div><div class="pz" id="pz" contenteditable="true" inputmode="none" role="textbox" aria-label="Paste the statement here"></div><p class="err" id="pze"></p><button class="btn" data-act="up"><i class="ti ti-file-upload" aria-hidden="true"></i>Choose the file instead</button>`)}
 const STMT=/pdf|csv|spreadsheet|excel|comma-separated/i;
 // Read the clipboard directly: a copied PDF / CSV / Excel file, or copied statement text.
 async function pasteRead(){
@@ -806,7 +815,7 @@ async function pasteRead(){
     for(const it of items){types.push(...it.types);const ty=it.types.find(x=>STMT.test(x));
       if(ty){const bl=await it.getType(ty),ext=/pdf/i.test(ty)?'pdf':/sheet|excel/i.test(ty)?'xlsx':'csv';closeSheet();importFile(new File([bl],'Pasted statement.'+ext,{type:/pdf/i.test(ty)?'application/pdf':ty}));return}}
     for(const it of items)if(it.types.includes('text/plain')){const txt=await (await it.getType('text/plain')).text();if(txt&&/\d/.test(txt)&&txt.trim().length>20){closeSheet();importText(txt);return}}
-    if(er)er.textContent=`Your phone didn't give Pace the statement${types.length?` (it offered: ${types.join(', ')})`:''}. Use "Choose the file instead".`;
+    if(er)er.textContent=`No statement text found on the clipboard. For a PDF or CSV file, use "Choose the file instead".`;
   }catch(e){if(er)er.textContent=e&&e.name==='NotAllowedError'?`Pasting wasn't allowed. Tap Paste again and choose Paste in the bubble, or choose the file instead.`:`Your phone didn't give Pace the statement. Use "Choose the file instead".`}
 }
 function backup(){
@@ -840,7 +849,7 @@ function openSet(){
   sheetName='set';const ym=sel.slice(0,7),leg=S.tx.filter(t=>!t.b&&!t.m).length;
   const row=(id,t,s)=>`<div class="ir"><i class="ti ti-file-text" aria-hidden="true"></i><span class="it"><span>${esc(t)}</span><span class="mu">${s}</span></span><button class="chip" data-act="rm-imp" data-id="${id}">Remove</button></div>`;
   const imps=S.imp.slice().reverse().map(x=>row(x.id,x.f,`${dS(x.a)} to ${dS(x.b)}, ${x.n} spends`)).join('')+(leg?row('legacy','Earlier upload',`${leg} entries`):'');
-  openSheet(`<div class="sht">Settings</div><label class="mu" for="sb">Budget for ${ML[+ym.slice(5)-1]} onwards</label><input class="inp" id="sb" inputmode="numeric" value="${getB(ym)||''}" placeholder="₹30,000"><p class="err" id="se"></p><label class="ck"><input type="checkbox" id="sall"> Also change past months</label><button class="btn pri" data-act="save-set">Save budget</button><div class="sec" style="margin-top:18px"><span>Savings</span></div><button class="btn" data-act="sv-open"><i class="ti ti-pig-money" aria-hidden="true"></i>${S.sv&&S.sv.t?`Saving ${R(S.sv.t)} a month`:'Set a savings target'}</button><div class="sec" style="margin-top:18px"><span>Bank and people</span></div><button class="btn" data-act="bal-set"><i class="ti ti-building-bank" aria-hidden="true"></i>${S.bal?'Update my bank balance':'Enter my bank balance'}</button><button class="btn" data-act="people"><i class="ti ti-users" aria-hidden="true"></i>People</button><div class="sec" style="margin-top:18px"><span>Bank statements</span></div>${imps}<button class="btn" data-act="up"><i class="ti ti-file-upload" aria-hidden="true"></i>Upload statement</button><button class="btn" data-act="paste"><i class="ti ti-clipboard" aria-hidden="true"></i>Paste a copied statement</button><p class="mu" style="margin:8px 2px 0;font-size:12px">CSV, Excel or PDF from your net banking. Locked PDFs work too. Spends and money in are added automatically, and matched to entries you already added. Money in never changes your daily limit unless you mark it as paid back. Your data stays on this device.</p><div class="sec" style="margin-top:18px"><span>Backup</span><span>${S.lb?'Last: '+dS(S.lb):'None yet'}</span></div><button class="btn" data-act="bk"><i class="ti ti-download" aria-hidden="true"></i>Back up now</button><button class="btn" data-act="rs"><i class="ti ti-upload" aria-hidden="true"></i>Restore from a backup</button><button class="btn" data-act="sample">${S.tx.length?'Replace with sample data':'Load sample data'}</button><button class="btn dg" data-act="clear">Delete all data</button>`);
+  openSheet(`<div class="sht">Settings</div><label class="mu" for="sb">Budget for ${ML[+ym.slice(5)-1]} onwards</label><input class="inp" id="sb" inputmode="numeric" value="${getB(ym)||''}" placeholder="₹30,000"><p class="err" id="se"></p><label class="ck"><input type="checkbox" id="sall"> Also change past months</label><button class="btn pri" data-act="save-set">Save budget</button><div class="sec" style="margin-top:18px"><span>Savings</span></div><button class="btn" data-act="sv-open"><i class="ti ti-pig-money" aria-hidden="true"></i>${S.sv&&S.sv.t?`Saving ${R(S.sv.t)} a month`:'Set a savings target'}</button><div class="sec" style="margin-top:18px"><span>Bank and people</span></div><button class="btn" data-act="bal-set"><i class="ti ti-building-bank" aria-hidden="true"></i>${S.bal?'Update my bank balance':'Enter my bank balance'}</button><button class="btn" data-act="people"><i class="ti ti-users" aria-hidden="true"></i>People</button><div class="sec" style="margin-top:18px"><span>Bank statements</span></div>${imps}<button class="btn" data-act="up"><i class="ti ti-file-upload" aria-hidden="true"></i>Upload statement</button><button class="btn" data-act="paste"><i class="ti ti-clipboard" aria-hidden="true"></i>Paste statement text</button><p class="mu" style="margin:8px 2px 0;font-size:12px">CSV, Excel or PDF from your net banking. Locked PDFs work too. Spends and money in are added automatically, and matched to entries you already added. Money in never changes your daily limit unless you mark it as paid back. Your data stays on this device.</p><div class="sec" style="margin-top:18px"><span>Backup</span><span>${S.lb?'Last: '+dS(S.lb):'None yet'}</span></div><button class="btn" data-act="bk"><i class="ti ti-download" aria-hidden="true"></i>Back up now</button><button class="btn" data-act="rs"><i class="ti ti-upload" aria-hidden="true"></i>Restore from a backup</button><button class="btn" data-act="sample">${S.tx.length?'Replace with sample data':'Load sample data'}</button><button class="btn dg" data-act="clear">Delete all data</button>`);
 }
 function askPw(wrong){openSheet(`<div class="sht">This PDF is locked</div><p class="mu" style="margin:4px 0 0">Enter the statement password. Banks often use part of your name with your date of birth or customer ID.</p><input class="inp" id="pw" type="password" autocomplete="off" aria-label="PDF password"><p class="err" id="pwe">${wrong?"That password didn't work. Try again.":''}</p><button class="btn pri" data-act="pw-go">Unlock</button>`)}
 function toast(m,act){const T=$('tst');T.innerHTML=`<span>${m}</span>`+(act?`<button>${act.l}</button>`:'');if(act)T.querySelector('button').onclick=()=>{T.classList.remove('on');act.f()};if(!SA)T.style.top=Math.max(8,Math.min(lastY-64,app.offsetHeight-70))+'px';T.classList.remove('on');void T.offsetWidth;T.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>T.classList.remove('on'),act?6000:3400)}
@@ -881,7 +890,7 @@ app.addEventListener('paste',e=>{if(!e.target.closest||!e.target.closest('#pz'))
   const txt=dt.getData('text/plain');
   if(txt&&/\d/.test(txt)&&txt.trim().length>20){closeSheet();importText(txt);return}
   const ty=[...(dt.types||[])].join(', ');
-  $('pze').textContent=`No statement found in what you pasted${ty?` (your phone offered: ${ty})`:''}. Try the Paste button, or choose the file instead.`});
+  $('pze').textContent=`No statement text found in what you pasted. For a PDF or CSV file, use "Choose the file instead".`});
 app.addEventListener('pointerdown',e=>{lastY=e.clientY-app.getBoundingClientRect().top},true);
 app.addEventListener('input',e=>{const id=e.target.id;if(id==='aa')aaTouched=true;if(id==='an')smart();if(id==='svt'){const x=$('svx');if(x)x.textContent=svExample(num(e.target.value))}
   if(id==='lka'){const v=Math.round(num(e.target.value)||0);const r=$('lkr');if(r)r.value=v;lkUpd(v)}
@@ -889,7 +898,7 @@ app.addEventListener('input',e=>{const id=e.target.id;if(id==='aa')aaTouched=tru
   const n=e.target.nextElementSibling;if(n&&n.classList.contains('err'))n.textContent=''});
 app.addEventListener('change',e=>{if(e.target.id==='ad'&&e.target.value){addDate=e.target.value>TODAY?TODAY:e.target.value;syncDate()}});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&tick())render(0,true)});
-if(SA){let ly=0;addEventListener('scroll',()=>{const y=scrollY;if(Math.abs(y-ly)<8)return;fab.classList.toggle('hide',y>ly&&y>120);ly=y},{passive:true})}
+
 document.addEventListener('keydown',e=>{if(ov.classList.contains('on')){if(e.key==='Escape')closeSheet();return}if(!hasB()||/INPUT|TEXTAREA/.test((document.activeElement||{}).tagName||''))return;if(e.key==='ArrowLeft')step(-1);if(e.key==='ArrowRight')step(1)});
 app.addEventListener('click',e=>{
   if(Date.now()-swipedAt<400)return;
@@ -908,6 +917,8 @@ app.addEventListener('click',e=>{
   else if(a==='ekind'){readEntry();E.k=b.dataset.k;if(E.id&&!E.p.trim()&&E.k!=='in'){const t=S.tx.find(x=>x.id===E.id);if(t)E.p=canonical(t.name)}if(E.k==='pb'&&!E.pf){const c=pbCands().find(x=>x.ow);if(c)E.pf=c.t.id}drawEntry()}
   else if(a==='epf'){readEntry();E.pf=b.dataset.id;const t=S.tx.find(x=>x.id===E.pf);if(t&&!E.p.trim()&&t.ow&&t.ow.length===1)E.p=t.ow[0].p;drawEntry()}
   else if(a==='ow-add'){readEntry();const p=$('owp').value.trim().slice(0,30),v=num($('owa').value);if(!p||!(v>0)){$('owe').textContent='Enter a name and their share';return}E.ow.push({p,a:Math.round(v*100)/100});drawEntry()}
+  else if(a==='emore'){readEntry();E.more=true;drawEntry()}
+  else if(a==='esplit'){readEntry();E.split=true;drawEntry();const o=$('owp');if(o)o.focus()}
   else if(a==='ow-rm'){readEntry();E.ow.splice(+b.dataset.i,1);drawEntry()}
   else if(a==='e-save')saveEntry();
   else if(a==='review')openReview();
