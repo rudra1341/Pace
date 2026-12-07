@@ -712,7 +712,7 @@ function openSheet(html){
   if(!SA){sh.style.top='0px';const hh=sh.offsetHeight,H=app.offsetHeight;sh.style.top=Math.max(8,Math.min(lastY-30,H-hh-8))+'px'}
   sh.style.transform='';lockPage();ov.classList.add('on');if(keep)sh.scrollTop=keep;
 }
-function closeSheet(){ov.classList.remove('on');back=[];curSheet='';unlockPage()}
+function closeSheet(){ov.classList.remove('on');back=[];curSheet='';unlockPage();if(updReady)setTimeout(applyUpdate,350)}
 // While a sheet is open the page behind is frozen in place, so scrolling a sheet on iPhone never scrolls the app behind it.
 let lockY=null;
 function lockPage(){if(lockY!==null)return;lockY=scrollY;const b=document.body.style;b.position='fixed';b.top=-lockY+'px';b.left='0';b.right='0'}
@@ -967,7 +967,30 @@ app.addEventListener('click',e=>{
   else if(a==='clear'){if(!b.dataset.c){b.dataset.c=1;b.textContent='Tap again to delete everything';return}S=BLANK();save();closeSheet();view='day';sel=TODAY;render(0);toast('All data deleted')}
   else if(a==='pw-go'){const p=$('pw').value;if(!p){$('pwe').textContent='Enter the password';return}closeSheet();importFile(pend,p)}
 });
+// Instant updates. iPhone resumes a Home Screen app without reloading it, so when Pace comes back on screen
+// (and every 2 minutes while open) it asks the server whether index.html changed. If it did, Pace reloads
+// right away, back on the same view, day and scroll position; if a sheet is open or you're typing, it waits.
+let ver=null,updReady=false,lastChk=0;
+const verOf=r=>r.headers.get('etag')||r.headers.get('last-modified')||r.headers.get('content-length');
+async function checkUpdate(){
+  if(updReady||navigator.onLine===false||Date.now()-lastChk<10000)return;lastChk=Date.now();
+  try{const r=await fetch(location.pathname,{method:'HEAD',cache:'no-store'});if(!r.ok)return;const v=verOf(r);if(!v)return;
+    if(ver===null){ver=v;return}
+    if(v!==ver){updReady=true;if(navigator.serviceWorker)navigator.serviceWorker.getRegistration().then(g=>g&&g.update()).catch(()=>{});applyUpdate()}}catch(e){}
+}
+function applyUpdate(){
+  if(!updReady||ov.classList.contains('on')||/INPUT|TEXTAREA/.test((document.activeElement||{}).tagName||''))return;
+  try{sessionStorage.setItem('pace.resume',JSON.stringify({view,sel,y:scrollY,t:Date.now()}))}catch(e){}
+  location.reload();
+}
+let resumeY=null;
+try{const z=JSON.parse(sessionStorage.getItem('pace.resume')||'null');sessionStorage.removeItem('pace.resume');if(z&&Date.now()-z.t<60000){view=z.view;sel=z.sel;resumeY=z.y}}catch(e){}
 render(0);
+if(resumeY!==null){scrollTo(0,resumeY);toast('Pace was updated')}
+checkUpdate();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
+addEventListener('pageshow',()=>checkUpdate());addEventListener('focus',()=>checkUpdate());
+setInterval(()=>{if(!document.hidden)checkUpdate()},120000);
 if('serviceWorker' in navigator&&isSecureContext){navigator.serviceWorker.register('sw.js').catch(()=>{});navigator.serviceWorker.addEventListener('message',e=>{if(e.data==='updated')toast('Pace was updated.',{l:'Reload',f:()=>location.reload()})})}
 })();
 </script>

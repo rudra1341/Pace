@@ -226,6 +226,10 @@ Formulas:
 - **Pasting a copied file doesn't work on iPhone:** tested on the owner's iPhone, neither the paste box nor
   `navigator.clipboard.read()` receives a PDF copied with Share → Copy. Safari only gives web pages text
   and images. So the statement button opens the file picker, and pasting is for statement text only.
+- **Instant updates:** iPhone resumes a Home Screen app without reloading it. `checkUpdate()` sends a HEAD
+  request for the page when Pace comes back on screen and every 2 minutes (at most every 10 seconds); when
+  the ETag changes, `applyUpdate()` saves view, day and scroll in `sessionStorage['pace.resume']` and reloads.
+  It waits while a sheet is open or an input has focus, and runs when the sheet closes.
 - **Offline:** `sw.js` loads the latest page from the internet when online (waiting at most 3 seconds) and
   falls back to the saved copy offline, so a push shows up on the next open. It saves the icon font on first
   visit, and the PDF and Excel readers the first time they're used. The built-in browsers of some tools block service workers, so test it in Chrome.
@@ -266,6 +270,9 @@ Formulas:
 - [ ] With the page scrolled down, open Settings and scroll it past its end with real scrolling (trackpad or
       the browser tool's scroll): the sheet scrolls to the end and the page behind doesn't move. Close it:
       the page is where it was. Same for a long "Check money in" list ("Mark all" stays in the bottom bar).
+- [ ] Instant update: with Pace open on a month view and scrolled, publish a change (locally: edit index.html),
+      then switch away and back. Pace reloads on the same view and scroll with "Pace was updated". With a sheet
+      open it waits, and reloads when the sheet closes.
 - [ ] On a day already over its limit, no "lock into savings" tip shows; the savings card's "ahead of plan"
       counts today's spending.
 - [ ] Check light and dark mode at a narrow iPhone width. No horizontal overflow in sheets.
@@ -317,3 +324,5 @@ Formulas:
   - Scrolling a sheet no longer scrolls the app behind it (page is frozen while a sheet is open). Lists inside
     sheets no longer scroll separately; "Mark all as income" sits in the bottom bar.
   - New versions load on the next open when online; the saved copy is only used offline.
+- **v4.4:** Instant updates: Pace checks for a new version whenever it comes back on screen and every 2 minutes,
+  and reloads in place (same view and scroll), waiting while a sheet is open.
