@@ -182,6 +182,10 @@ Formulas:
   10. `whatIf()`
 - **Day view (today)** also shows `reviewNote()`, `balCard()` and `bkNote()` (backup reminder).
 - **Sheets:** `openSheet(html)` and `closeSheet()`. Builders:
+  - **Navigation:** a sheet opened from Settings or People pushes onto `back` and shows a "‹ Settings" /
+    "‹ People" link. `done()` returns to the previous sheet (keeping its scroll) or closes.
+    `refresh()` redraws the view and the open list sheet (Settings, People, Savings), so removing several
+    things in a row never closes the sheet. Openers that need this set `sheetName` first.
   - `openEntry(t, kind, fromReview)`: add or edit any entry. State lives in `E`; `drawEntry()`
     redraws it, `readEntry()` keeps typed values, `saveEntry()` saves. `pbCands()` suggests spends
     for a payback.
@@ -205,7 +209,8 @@ Formulas:
   - Navigation: `seg prev next today day`
   - Entries: `edit add edir ekind epf ow-add ow-rm e-save del-edit dpick cat`
   - Money in and people: `review rv rv-all people bal-set bal-save bal-off`
-  - Statements: `upm up paste rm-imp pw-go nm-yes nm-no`
+  - Statements: `upm up paste paste-go rm-imp pw-go nm-yes nm-no`
+  - Sheet navigation: `back`
   - Backup: `bk rs rs-go close`
   - Recovery plan: `plan plan-stop`
   - Savings: `lock lkset lock-go unlock sv-open sv-save sv-off`
@@ -213,8 +218,10 @@ Formulas:
 
 ## Known limitations and ideas not built yet
 - iOS doesn't let apps read SMS. The owner chose to keep adding entries and uploading statements by hand.
-- **Pasting a copied file** works in Chrome. Whether iPhone Safari passes a copied PDF or CSV file to a web
-  page is not confirmed: if it doesn't, the paste box says so and "Choose the file instead" opens the picker.
+- **Pasting a copied file:** tested on the owner's iPhone, the paste box receives nothing from a PDF copied
+  with Share → Copy. The Paste button (`pasteRead()`, using `navigator.clipboard.read()`) is the other route;
+  if it fails too, its message lists the types the phone offered. Copied text works either way.
+  "Choose the file instead" always works.
 - **Offline:** `sw.js` saves the page and icon font on first visit, and the PDF and Excel readers the first
   time they're used. The built-in browsers of some tools block service workers, so test it in Chrome.
 - A credit card isn't handled separately: card spends and the card bill both count unless one is marked
@@ -243,6 +250,14 @@ Formulas:
 - [ ] Add a big spend today: the recovery card appears. Choose a plan, then stop it.
 - [ ] Set a savings target. Lock an amount (the slider preview updates). Unlock it. The goal date shows.
 - [ ] With data saved, Settings → Replace with sample data asks for a second tap, and Undo brings the data back.
+- [ ] Multi-step flows, the way the owner uses them, at iPhone width:
+      remove two statements in a row (Settings stays open, scroll stays, Undo works);
+      Settings → Savings / Balance / People → save or "‹ Settings" returns to Settings;
+      Settings → People → edit or delete an entry → back in People, still with "‹ Settings";
+      unlock two locks in a row; answer two "Same spend?" questions and check two money-in entries in a row;
+      swipe-delete two entries in a row, then Undo.
+- [ ] On a day already over its limit, no "lock into savings" tip shows; the savings card's "ahead of plan"
+      counts today's spending.
 - [ ] Check light and dark mode at a narrow iPhone width. No horizontal overflow in sheets.
 
 ## Changelog
@@ -277,3 +292,8 @@ Formulas:
   - Entries added by hand are matched to statements, so importing the next day doesn't duplicate them.
     "Paid in cash" spends stay out of the bank balance.
   - Paste a copied statement file or text. Backup and restore, with a weekly reminder. Works offline (`sw.js`).
+- **v4.1:**
+  - Removing a statement or unlocking savings keeps the sheet open, with Undo. Sheets opened from Settings
+    or People have a back link and return there after saving or deleting.
+  - Paste button that reads the clipboard directly, with a clear message listing what the phone offered.
+  - "Ahead of plan" and the lock suggestion count what's already spent today; no lock tip on a day that's over.
